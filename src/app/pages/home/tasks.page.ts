@@ -9,13 +9,11 @@ import { add, checkmark, checkmarkDoneOutline, close, hourglassOutline, repeatOu
 import { TaskService } from '../../services/task.service';
 import { HouseholdService } from '../../services/household.service';
 import { ToastService } from '../../services/toast.service';
-import { Task } from '../../models/task.model';
+import { PERIOD_LABELS, Task } from '../../models/task.model';
 import { HouseholdMember } from '../../models/user.model';
 import { Subscription } from 'rxjs';
 import { AddTaskModalComponent } from './modals/add-task-modal.component';
 import { toIsoDate } from '../../utils/date.utils';
-
-const PERIOD_LABELS = { day: 'Tous les jours', week: 'Chaque semaine', month: 'Chaque mois' };
 
 @Component({
   selector: 'app-tasks',

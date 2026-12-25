@@ -1,5 +1,11 @@
 export type TaskPeriod = 'day' | 'week' | 'month';
 
+export const PERIOD_LABELS: Record<TaskPeriod, string> = {
+  day: 'Tous les jours',
+  week: 'Chaque semaine',
+  month: 'Chaque mois'
+};
+
 export interface TaskRecurrence {
   every: TaskPeriod;
   /** Hand the task to the next member each time it is done */

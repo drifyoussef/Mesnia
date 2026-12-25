@@ -3,13 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   IonHeader, IonToolbar, IonTitle, IonButton,
-  IonInput, IonButtons, ModalController
+  IonInput, IonButtons, IonToggle, ModalController
 } from '@ionic/angular/standalone';
-import { TaskService } from '../../../services/task.service';
-import { AuthService } from '../../../services/auth.service';
 import { HouseholdService } from '../../../services/household.service';
 import { HouseholdMember } from '../../../models/user.model';
+import { PERIOD_LABELS, Task, TaskInput, TaskPeriod } from '../../../models/task.model';
+import { toIsoDate } from '../../../utils/date.utils';
 
+/** Create a task, or edit one when `task` is given. Dismisses with `{ input: TaskInput }`. */
 @Component({
   selector: 'app-add-task-modal',
   standalone: true,
@@ -18,12 +19,12 @@ import { HouseholdMember } from '../../../models/user.model';
     CommonModule,
     FormsModule,
     IonHeader, IonToolbar, IonTitle, IonButton,
-    IonInput, IonButtons
+    IonInput, IonButtons, IonToggle
   ],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar>
-        <ion-title>Ajouter une tâche</ion-title>
+        <ion-title>{{ task ? 'Modifier la tâche' : 'Ajouter une tâche' }}</ion-title>
         <ion-buttons slot="end">
           <ion-button fill="clear" color="danger" (click)="dismiss()">Annuler</ion-button>
         </ion-buttons>
@@ -61,13 +62,47 @@ import { HouseholdMember } from '../../../models/user.model';
         </div>
       </div>
 
+      <div class="form-field">
+        <span class="field-label">Répétition</span>
+        <div class="period-chips">
+          @for (option of periods; track option.value) {
+            <button
+              class="period-chip"
+              [class.selected]="every === option.value"
+              [attr.aria-pressed]="every === option.value"
+              (click)="selectPeriod(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="task-date">{{ every ? 'Prochaine fois' : 'Date (optionnel)' }}</label>
+        <input id="task-date" class="form-input" type="date" [(ngModel)]="dueDate" name="dueDate" />
+        @if (every && !dueDate) {
+          <p class="field-error">Choisis une date pour une tâche qui se répète</p>
+        }
+      </div>
+
+      @if (every && householdMembers.length > 1) {
+        <div class="form-field rotate-row">
+          <span>
+            <span class="rotate-label">À tour de rôle</span>
+            <span class="rotate-hint">Passe au membre suivant à chaque fois</span>
+          </span>
+          <ion-toggle [(ngModel)]="rotate" name="rotate" aria-label="À tour de rôle"></ion-toggle>
+        </div>
+      }
+
       <ion-button
         expand="block"
-        (click)="addTask()"
-        [disabled]="!taskTitle.trim() || !assignedTo"
+        (click)="save()"
+        [disabled]="!canSave"
         class="mt-6"
       >
-        Ajouter la tâche
+        {{ task ? 'Enregistrer' : 'Ajouter la tâche' }}
       </ion-button>
     </div>
   `,
@@ -125,6 +160,58 @@ import { HouseholdMember } from '../../../models/user.model';
       color: var(--ion-color-primary);
     }
 
+    .period-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .period-chip {
+      padding: 8px 14px;
+      border: 2px solid var(--ion-border-subtle);
+      border-radius: var(--radius-full);
+      background: #FFFFFF;
+      color: var(--ion-text-color);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .period-chip.selected {
+      border-color: var(--ion-color-primary);
+      background: var(--ion-color-primary);
+      color: #FFFFFF;
+    }
+
+    .field-error {
+      margin: 8px 0 0 4px;
+      color: var(--ion-color-danger);
+      font-size: var(--text-sm);
+    }
+
+    .rotate-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-xl);
+      background: #FFFFFF;
+      box-shadow: var(--shadow-base);
+    }
+
+    .rotate-label {
+      display: block;
+      font-weight: 600;
+    }
+
+    .rotate-hint {
+      display: block;
+      font-size: 12px;
+      color: var(--ion-color-medium-shade);
+    }
+
     .mt-6 {
       margin-top: 24px;
     }
@@ -132,19 +219,39 @@ import { HouseholdMember } from '../../../models/user.model';
 })
 export class AddTaskModalComponent implements OnInit {
   @Input() householdMembers: HouseholdMember[] = [];
+  /** Given when editing an existing task: the form starts from its values. */
+  @Input() task?: Task;
+
   taskTitle: string = '';
   assignedTo: string = '';
+  /** YYYY-MM-DD, '' when the task has no date */
+  dueDate = '';
+  /** null: the task does not repeat */
+  every: TaskPeriod | null = null;
+  rotate = false;
+
+  readonly periods: { value: TaskPeriod | null; label: string }[] = [
+    { value: null, label: 'Jamais' },
+    { value: 'day', label: PERIOD_LABELS.day },
+    { value: 'week', label: PERIOD_LABELS.week },
+    { value: 'month', label: PERIOD_LABELS.month }
+  ];
 
   private readonly avatarColors = ['#74B39D', '#4F8A76', '#6FA8DC', '#9FB5AC', '#5C9EA6'];
 
   constructor(
     private modalController: ModalController,
-    private taskService: TaskService,
-    private authService: AuthService,
     private householdService: HouseholdService
   ) {}
 
   ngOnInit() {
+    if (this.task) {
+      this.taskTitle = this.task.title;
+      this.assignedTo = this.task.assignedTo || '';
+      this.dueDate = this.task.dueDate || '';
+      this.every = this.task.recurrence?.every || null;
+      this.rotate = this.task.recurrence?.rotate || false;
+    }
     this.initializeComponent();
   }
 
@@ -171,28 +278,25 @@ export class AddTaskModalComponent implements OnInit {
     this.modalController.dismiss();
   }
 
-  async addTask() {
-    if (!this.taskTitle.trim() || !this.assignedTo) {
-      console.error('Validation failed - title or assignedTo empty');
-      return;
-    }
+  selectPeriod(every: TaskPeriod | null) {
+    this.every = every;
+    // A recurring task needs a date to count from
+    if (every && !this.dueDate) this.dueDate = toIsoDate(new Date());
+  }
 
-    console.log('Adding task - title:', this.taskTitle, 'assignedTo:', this.assignedTo);
-    
-    const selectedMember = this.householdMembers.find(m => m.userId === this.assignedTo);
-    const household = await this.householdService.getCurrentHousehold();
+  get canSave(): boolean {
+    return !!this.taskTitle.trim() && !!this.assignedTo && (!this.every || !!this.dueDate);
+  }
 
-    const taskData = {
-      added: true,
-      task: {
-        title: this.taskTitle.trim(),
-        assignedTo: this.assignedTo,
-        assignedToName: selectedMember?.displayName || 'Unknown',
-        householdId: household?.id || 'household1'
-      }
+  save() {
+    if (!this.canSave) return;
+
+    const input: TaskInput = {
+      title: this.taskTitle.trim(),
+      assignedTo: this.assignedTo,
+      dueDate: this.dueDate || null,
+      recurrence: this.every ? { every: this.every, rotate: this.rotate } : null
     };
-    
-    console.log('Modal dismissing with data:', taskData);
-    await this.modalController.dismiss(taskData);
+    this.modalController.dismiss({ input });
   }
 }
