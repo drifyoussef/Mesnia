@@ -1,62 +1,67 @@
-<ion-content [fullscreen]="true" class="welcome-content">
-  <div class="welcome-container">
-    <!-- Brand visual: the Mesnia symbol (same shapes as assets/brand/*.svg, without its square) -->
-    <div class="hero-brand">
-      <div class="hero-symbol">
-        <svg viewBox="8 12 104 92" aria-hidden="true">
-          <path d="M20 58 L60 24 L100 58" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-          <circle cx="31" cy="88" r="11" fill="#FFFFFF" />
-          <circle cx="60" cy="82" r="13" fill="#FFFFFF" />
-          <circle cx="89" cy="88" r="11" fill="#FFFFFF" />
-        </svg>
-      </div>
-      <span class="hero-name">Mesnia</span>
-    </div>
+<ion-content class="welcome-content">
+  <div class="welcome">
+    <div class="welcome-inner">
+      <img class="logo" src="assets/brand/mesnia-horizontal-couleur.svg" alt="Mesnia" />
 
-    <div class="hero-copy">
-      <h1 class="app-tagline">Votre foyer,<br />enfin organisé ensemble</h1>
-      <p class="app-subtitle">Tâches, courses, recettes, agenda et horaires : tout le foyer au même endroit, sans prise de tête.</p>
-    </div>
-
-    <div class="features-row">
-      <div class="feature-chip">
-        <span class="feature-icon-clay">
-          <ion-icon name="checkmark-done-outline"></ion-icon>
-        </span>
-        <span class="feature-chip-label">Tâches</span>
-      </div>
-
-      <div class="feature-chip">
-        <span class="feature-icon-clay">
-          <ion-icon name="cart-outline"></ion-icon>
-        </span>
-        <span class="feature-chip-label">Courses</span>
-      </div>
-
-      <div class="feature-chip">
-        <span class="feature-icon-clay">
-          <ion-icon name="sparkles-outline"></ion-icon>
-        </span>
-        <span class="feature-chip-label">Recettes IA</span>
-      </div>
-
-      <div class="feature-chip">
-        <span class="feature-icon-clay">
-          <ion-icon name="calendar-outline"></ion-icon>
-        </span>
-        <span class="feature-chip-label">Agenda</span>
-      </div>
-    </div>
-
-    <div class="action-section">
-      <ion-button
-        expand="block"
-        size="large"
-        (click)="goToLogin()"
-        class="primary-button"
+      <!-- Sample cards, only there to show what the app does: read as a single image -->
+      <div
+        class="preview"
+        role="img"
+        aria-label="Aperçu de l'application : une tâche faite par Alex, une recette aimée par tout le monde et une liste de courses"
       >
-        Commencer
-      </ion-button>
+        <div class="card task">
+          <span class="check">
+            <svg width="18" height="18" viewBox="0 0 18 18">
+              <path d="M3 9.5l4 4 8-9" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <div class="task-text">
+            <div class="card-title">Sortir les poubelles</div>
+            <div class="card-subtitle">Fait par Alex · puis Sam</div>
+          </div>
+          <span class="avatar avatar-mint">A</span>
+        </div>
+
+        <div class="card match">
+          <svg class="dish" viewBox="0 0 92 92">
+            <circle cx="46" cy="48" r="34" fill="#FFFFFF" />
+            <circle cx="46" cy="47" r="26" fill="#FFB347" />
+            <circle cx="36" cy="41" r="7" fill="#F9D58E" />
+            <circle cx="55" cy="54" r="6" fill="#F9D58E" />
+            <circle cx="56" cy="38" r="5" fill="#FF8B94" />
+            <path d="M34 56q8-8 14-1q-8 7-14 1zM44 34q6-7 11-1q-6 6-11 1z" fill="#74B39D" />
+          </svg>
+          <div>
+            <span class="pill">C'est un match !</span>
+            <div class="card-title">Curry de pois chiches</div>
+            <div class="card-subtitle">Tout le monde a aimé</div>
+            <div class="avatars">
+              <span class="avatar avatar-mint">A</span>
+              <span class="avatar avatar-orange">S</span>
+              <span class="avatar avatar-coral">L</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card shopping">
+          <div class="shopping-header">
+            <span class="card-title">Liste de courses</span>
+            <span class="card-subtitle">2 sur 4</span>
+          </div>
+          <div class="items">
+            <div class="item done"><span class="box"></span>Tomates</div>
+            <div class="item done"><span class="box"></span>Lait de coco</div>
+            <div class="item"><span class="box"></span>Riz basmati</div>
+            <div class="item"><span class="box"></span>Coriandre</div>
+          </div>
+        </div>
+      </div>
+
+      <h1 class="title">Ton foyer, enfin organisé ensemble</h1>
+      <p class="lead">Tâches, courses, recettes et agenda, partagés avec ceux qui vivent avec toi.</p>
+
+      <button type="button" class="primary-btn" (click)="goToRegister()">Créer mon compte</button>
+      <button type="button" class="link-btn" (click)="goToLogin()">J'ai déjà un compte</button>
     </div>
   </div>
 </ion-content>
