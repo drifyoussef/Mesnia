@@ -17,6 +17,7 @@
 /* ---------- Cover ---------- */
 .trip-hero {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   margin-bottom: 18px;
   padding: 22px 20px 20px;
@@ -36,9 +37,10 @@
 
 .trip-hero-icon {
   position: absolute;
-  top: 14px;
-  right: 16px;
-  font-size: 64px;
+  z-index: -1;
+  top: -18px;
+  right: -40px;
+  font-size: 120px;
   opacity: 0.35;
 }
 

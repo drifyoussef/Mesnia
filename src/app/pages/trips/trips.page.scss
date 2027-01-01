@@ -45,15 +45,17 @@
 
 .trip-cover {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  overflow: hidden;
   width: 108px;
   flex-shrink: 0;
   color: #FFFFFF;
 
   > ion-icon {
-    font-size: 40px;
+    position: absolute;
+    top: -18px;
+    right: -40px;
+    font-size: 120px;
+    opacity: 0.35;
     filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.15));
   }
 }

@@ -150,15 +150,16 @@
   width: 34px;
   height: 34px;
   flex-shrink: 0;
-  border: none;
+  border: 1.5px solid currentColor;
   border-radius: 50%;
   background: transparent;
-  color: var(--gray-400);
+  color: var(--ion-color-primary);
   padding: 0;
   cursor: pointer;
 
   ion-icon {
-    font-size: 18px;
+    font-size: 19px;
+    --ionicon-stroke-width: 48px;
   }
 
   &:active {

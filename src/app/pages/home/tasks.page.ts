@@ -5,7 +5,7 @@ import {
   IonButtons, IonBackButton, IonRefresher, IonRefresherContent, ModalController
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { add, checkmark, checkmarkDoneOutline, close, hourglassOutline, repeatOutline, calendarOutline } from 'ionicons/icons';
+import { add, checkmark, checkmarkDoneOutline, close, hourglassOutline, repeatOutline, pencilOutline } from 'ionicons/icons';
 import { TaskService } from '../../services/task.service';
 import { HouseholdService } from '../../services/household.service';
 import { ToastService } from '../../services/toast.service';
@@ -44,7 +44,7 @@ export class TasksPage implements OnInit, OnDestroy {
     private modalController: ModalController,
     private cdr: ChangeDetectorRef
   ) {
-    addIcons({ add, checkmark, checkmarkDoneOutline, close, hourglassOutline, repeatOutline, calendarOutline });
+    addIcons({ add, checkmark, checkmarkDoneOutline, close, hourglassOutline, repeatOutline, pencilOutline });
   }
 
   ngOnInit() {
