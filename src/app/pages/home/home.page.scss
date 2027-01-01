@@ -41,6 +41,47 @@ ion-header {
   color: var(--ion-text-color);
 }
 
+/* "Confirm your email", until it is done or closed */
+.email-reminder {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+  border: 1px solid var(--ion-border-color);
+  border-radius: var(--radius-xl);
+  background: var(--tile-bg);
+
+  button {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+  }
+}
+
+.email-reminder-main {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  padding: 14px 4px 14px 16px;
+  color: var(--ion-color-dark-tint);
+  font-size: var(--text-sm);
+  text-align: left;
+
+  ion-icon {
+    flex-shrink: 0;
+    font-size: 22px;
+    color: var(--tile-icon);
+  }
+}
+
+.email-reminder-close {
+  display: flex;
+  padding: 14px;
+  color: var(--ion-color-medium-shade);
+  font-size: 18px;
+}
+
 /* App grid (inspired by home-screen style app launcher) */
 .app-grid {
   display: grid;

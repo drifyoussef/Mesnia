@@ -5,7 +5,7 @@ import { TokenStorageService } from '../core/token-storage.service';
 import { AuthService } from './auth.service';
 
 /** What changed in the household (see backend/src/services/realtime.js) */
-export type RealtimeTopic = 'shopping' | 'tasks' | 'meal-plan' | 'calendar' | 'swipe' | 'household';
+export type RealtimeTopic = 'shopping' | 'tasks' | 'meal-plan' | 'calendar' | 'swipe' | 'household' | 'expenses';
 
 interface ChangeEvent {
   topic: RealtimeTopic;
@@ -121,7 +121,7 @@ export class RealtimeService {
   }
 
   private emitAll() {
-    const topics: RealtimeTopic[] = ['shopping', 'tasks', 'meal-plan', 'calendar', 'swipe', 'household'];
+    const topics: RealtimeTopic[] = ['shopping', 'tasks', 'meal-plan', 'calendar', 'swipe', 'household', 'expenses'];
     this.zone.run(() => topics.forEach(topic => this.changes.next({ topic, by: null })));
   }
 }

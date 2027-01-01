@@ -1,32 +1,21 @@
-import { Recipe } from './recipe.model';
-
+/** Today's swipe session, shared by the household: everyone votes on the same recipes. */
 export interface SwipeSession {
   id: string;
-  householdId: string;
-  date: Date;
-  status: 'active' | 'matched' | 'expired';
-  recipes: string[]; // Recipe IDs
-  swipes: SwipeVote[];
-  matchedRecipeId?: string;
-  createdAt: Date;
-  expiresAt: Date;
+  date: string; // YYYY-MM-DD
+  /** Goes up each time the household starts over */
+  round: number;
+  status: 'active' | 'matched';
+  recipeIds: string[];
+  /** Your own votes only: the others' stay secret until the match */
+  myVotes: Record<string, boolean>;
+  matchedRecipeId: string | null;
+  memberCount: number;
+  /** Members who voted on every recipe */
+  finishedCount: number;
 }
 
-export interface SwipeVote {
-  userId: string;
+/** A recipe chosen together on a past day. */
+export interface SwipeMatch {
+  date: string;
   recipeId: string;
-  direction: 'left' | 'right'; // left = no, right = yes
-  timestamp: Date;
-}
-
-export interface SwipeCard {
-  recipe: Recipe;
-  index: number;
-  total: number;
-}
-
-export interface SwipeResult {
-  matched: boolean;
-  recipeId?: string;
-  allMembersVoted: boolean;
 }

@@ -50,14 +50,25 @@ const withFreshInviteCode = async (db, household) => {
   return updated || db.collection('households').findOne({ _id: household._id });
 };
 
-/** Members see each other's names, not their email addresses. */
-function toClient(household) {
+/** Members see each other's names and pictures, not their email addresses. */
+async function toClient(db, household) {
   if (!household) return household;
-  return { ...household, members: household.members.map(({ email, ...member }) => member) };
+  const ids = household.members.map(member => member.userId).filter(id => ObjectId.isValid(id));
+  const users = await db.collection('users')
+    .find({ _id: { $in: ids.map(id => new ObjectId(id)) }, avatar: { $exists: true } }, { projection: { avatar: 1 } })
+    .toArray();
+  const avatars = new Map(users.map(user => [user._id.toString(), user.avatar]));
+  return {
+    ...household,
+    members: household.members.map(({ email, ...member }) => ({
+      ...member,
+      ...(avatars.has(member.userId) ? { avatarUrl: avatars.get(member.userId) } : {})
+    }))
+  };
 }
 
 const sendHousehold = async (res, db, household, status = 200) =>
-  res.status(status).json({ household: toClient(await withFreshInviteCode(db, household)) });
+  res.status(status).json({ household: await toClient(db, await withFreshInviteCode(db, household)) });
 
 // Set the user's active household
 const setUserHousehold = async (db, uid, householdId) => {
@@ -121,7 +132,7 @@ router.post('/', handle('households', async (req, res) => {
   // The creator's active household becomes the new one
   await setUserHousehold(db, req.user.uid, result.insertedId);
 
-  res.status(201).json({ household: toClient(household) });
+  res.status(201).json({ household: await toClient(db, household) });
 }));
 
 // Get user's households
@@ -131,7 +142,7 @@ router.get('/', handle('households', async (req, res) => {
     .find({ 'members.userId': req.user.uid })
     .toArray();
 
-  res.json({ households: (await Promise.all(households.map(h => withFreshInviteCode(db, h)))).map(toClient) });
+  res.json({ households: await Promise.all(households.map(async h => toClient(db, await withFreshInviteCode(db, h)))) });
 }));
 
 // Get household by ID
@@ -206,7 +217,7 @@ router.post('/join', joinHouseholdLimiter, handle('households', async (req, res)
     route: '/tabs/settings/household'
   });
 
-  res.json({ household: toClient(result) });
+  res.json({ household: await toClient(db, result) });
 }));
 
 // Regenerate invite code (admin only)
@@ -220,7 +231,7 @@ router.post('/:id/regenerate-invite', handle('households', async (req, res) => {
     { $set: { ...(await newInviteCode(db)), updatedAt: new Date() } },
     { returnDocument: 'after' }
   );
-  res.json({ household: toClient(result) });
+  res.json({ household: await toClient(db, result) });
 }));
 
 // Update a member's role (admin only). The owner keeps their role, and a household keeps an admin.

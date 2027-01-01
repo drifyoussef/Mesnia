@@ -32,7 +32,7 @@ function subscribe(householdId, req, res) {
 
 /**
  * @param {import('mongodb').ObjectId|string} householdId
- * @param {string} topic   "shopping", "tasks", "meal-plan", "calendar", "swipe", "household"
+ * @param {string} topic   "shopping", "tasks", "meal-plan", "calendar", "swipe", "household", "expenses"
  * @param {string} [by]    user id of the author, so their own app can skip the reload
  */
 function publish(householdId, topic, by) {

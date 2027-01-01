@@ -17,7 +17,7 @@ import { ScheduleService } from '../../services/schedule.service';
 import { ToastService } from '../../services/toast.service';
 import { Household, HouseholdMember } from '../../models/user.model';
 import { MemberSchedule, ScheduleSlot, WeekDay } from '../../models/schedule.model';
-import { DAY_LETTERS, MONTH_NAMES_FR, getMonday, toIsoDate } from '../../utils/date.utils';
+import { DAY_LETTERS, getMonday, toIsoDate, weekMonthLabel } from '../../utils/date.utils';
 
 const DAY_NAMES = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const WEEK: WeekDay[] = [0, 1, 2, 3, 4, 5, 6];
@@ -129,7 +129,7 @@ export class SchedulesPage implements OnInit, OnDestroy {
       date.setDate(date.getDate() + weekday);
       return { weekday, date, dayNumber: date.getDate(), isToday: toIsoDate(date) === todayIso };
     });
-    this.monthLabel = `${MONTH_NAMES_FR[this.weekStart.getMonth()]} ${this.weekStart.getFullYear()}`;
+    this.monthLabel = weekMonthLabel(this.weekStart);
   }
 
   ngOnInit() {

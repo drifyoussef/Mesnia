@@ -10,7 +10,7 @@ import { addIcons } from 'ionicons';
 import { timeOutline, locationOutline, close } from 'ionicons/icons';
 import { Subject, Subscription, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, switchMap, map, catchError } from 'rxjs/operators';
-import { CalendarEvent, EVENT_TYPES, EventType } from '../../../models/calendar-event.model';
+import { CalendarEvent, EVENT_PERIODS, EVENT_TYPES, EventPeriod, EventType } from '../../../models/calendar-event.model';
 
 interface AddressFeature {
   properties: { label: string };
@@ -39,7 +39,7 @@ interface AddressFeature {
       @if (event) {
         <!-- Editing: the date can move (postponing) -->
         <div class="form-field">
-          <label class="field-label" for="event-date-input">Date</label>
+          <label class="field-label" for="event-date-input">{{ every ? 'Première date' : 'Date' }}</label>
           <input id="event-date-input" class="form-input" type="date" [(ngModel)]="date" name="date" />
         </div>
       } @else {
@@ -71,6 +71,31 @@ interface AddressFeature {
             </button>
           }
         </div>
+      </div>
+
+      <div class="form-field">
+        <span class="field-label">Répétition</span>
+        <div class="period-chips">
+          @for (option of periods; track option.value) {
+            <button
+              class="period-chip"
+              [class.selected]="every === option.value"
+              [attr.aria-pressed]="every === option.value"
+              (click)="every = option.value"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+        @if (every) {
+          <div class="until-row">
+            <label class="until-label" for="event-until">Jusqu'au (optionnel)</label>
+            <input id="event-until" class="form-input" type="date" [(ngModel)]="until" name="until" [min]="date" />
+          </div>
+          @if (untilTooEarly) {
+            <p class="field-error">La répétition doit se terminer après la première date</p>
+          }
+        }
       </div>
 
       <div class="form-field location-field">
@@ -119,7 +144,7 @@ interface AddressFeature {
       <ion-button
         expand="block"
         (click)="addEvent()"
-        [disabled]="!title.trim() || !date"
+        [disabled]="!title.trim() || !date || untilTooEarly"
         class="mt-6"
       >
         {{ event ? 'Enregistrer' : "Ajouter l'événement" }}
@@ -197,6 +222,53 @@ interface AddressFeature {
       ion-icon {
         font-size: 20px;
       }
+    }
+
+    .period-chips {
+      display: flex;
+      gap: 6px;
+    }
+
+    .period-chip {
+      flex: 1;
+      padding: 9px 4px;
+      border: 2px solid var(--ion-border-subtle);
+      border-radius: var(--radius-full);
+      background: #FFFFFF;
+      color: var(--ion-text-color);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+
+      &.selected {
+        border-color: var(--tile-icon);
+        background: var(--tile-bg);
+        color: var(--tile-icon-dark);
+      }
+    }
+
+    .until-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+
+      .form-input {
+        flex: 1;
+      }
+    }
+
+    .until-label {
+      margin-left: 4px;
+      font-size: var(--text-sm);
+      color: var(--ion-color-medium-shade);
+    }
+
+    .field-error {
+      margin: 8px 0 0 4px;
+      font-size: 12px;
+      color: var(--ion-color-danger);
     }
 
     .location-field {
@@ -298,6 +370,10 @@ export class AddEventModalComponent implements OnInit, OnDestroy {
   eventTypes = EVENT_TYPES;
   selectedType: EventType = EVENT_TYPES[0].value;
 
+  readonly periods: { value: EventPeriod | null; label: string }[] = [{ value: null, label: 'Jamais' }, ...EVENT_PERIODS];
+  every: EventPeriod | null = null;
+  until = '';
+
   locationSuggestions: string[] = [];
   showSuggestions = false;
 
@@ -318,6 +394,8 @@ export class AddEventModalComponent implements OnInit, OnDestroy {
       this.time = this.event.time || '';
       this.location = this.event.location || '';
       this.selectedType = this.event.type;
+      this.every = this.event.recurrence?.every || null;
+      this.until = this.event.recurrence?.until || '';
       if (this.event.time) {
         this.timeIso = `${this.event.date}T${this.event.time}:00`;
       }
@@ -348,6 +426,10 @@ export class AddEventModalComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.querySubscription?.unsubscribe();
+  }
+
+  get untilTooEarly(): boolean {
+    return Boolean(this.every && this.until && this.until < this.date);
   }
 
   onLocationInput(event: CustomEvent) {
@@ -390,7 +472,7 @@ export class AddEventModalComponent implements OnInit, OnDestroy {
   }
 
   addEvent() {
-    if (!this.title.trim() || !this.date) return;
+    if (!this.title.trim() || !this.date || this.untilTooEarly) return;
 
     const type = this.eventTypes.find(t => t.value === this.selectedType) || this.eventTypes[0];
 
@@ -402,7 +484,8 @@ export class AddEventModalComponent implements OnInit, OnDestroy {
         time: this.time || undefined,
         location: this.location.trim() || undefined,
         type: type.value,
-        color: type.color
+        color: type.color,
+        recurrence: this.every ? { every: this.every, until: this.until || undefined } : undefined
       }
     });
   }

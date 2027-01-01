@@ -73,6 +73,11 @@ export class ShoppingListService {
     return this.authService.getHouseholdId();
   }
 
+  /** Relit la liste après un changement fait ailleurs dans l'app (planning des repas...) */
+  reload(): void {
+    this.loadCurrentList();
+  }
+
   /**
    * Charge la liste de course actuelle depuis le backend
    */

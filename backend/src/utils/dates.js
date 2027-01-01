@@ -34,4 +34,31 @@ function addPeriod(iso, every) {
 const daysBetween = (fromIso, toIso) =>
   Math.round((new Date(`${toIso}T00:00:00Z`) - new Date(`${fromIso}T00:00:00Z`)) / 86400000);
 
-module.exports = { isoDate, todayIso, addDays, addPeriod, daysBetween, TIME_ZONE };
+/** Last day (28-31) of the month of a "YYYY-MM-DD". */
+function lastDayOfMonth(iso) {
+  const [year, month] = iso.split('-').map(Number);
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/**
+ * Does an event happen on that day? Same rules as occursOn() in the app (calendar-event.model.ts).
+ * A monthly event on the 31st falls on the last day of shorter months, a yearly one on
+ * 29 February on the 28th.
+ * @param {{ date: string, recurrence?: { every: string, until?: string }, excludedDates?: string[] }} event
+ */
+function occursOn(event, iso) {
+  if (!event.recurrence) return event.date === iso;
+  if (iso < event.date || (event.recurrence.until && iso > event.recurrence.until)) return false;
+  if (event.excludedDates?.includes(iso)) return false;
+
+  const sameDay = () => Number(iso.slice(8)) === Math.min(Number(event.date.slice(8)), lastDayOfMonth(iso));
+  switch (event.recurrence.every) {
+    case 'day': return true;
+    case 'week': return daysBetween(event.date, iso) % 7 === 0;
+    case 'month': return sameDay();
+    case 'year': return iso.slice(5, 7) === event.date.slice(5, 7) && sameDay();
+    default: return false;
+  }
+}
+
+module.exports = { occursOn, isoDate, todayIso, addDays, addPeriod, daysBetween, TIME_ZONE };

@@ -1,3 +1,6 @@
+/** Widgets of the home page, same list as the server (auth.routes.js) */
+export type HomeWidgetType = 'tasks' | 'shopping' | 'calendar';
+
 export interface User {
   id: string;
   email: string;
@@ -6,6 +9,8 @@ export interface User {
   avatar?: string;
   avatarUrl?: string;
   householdId?: string;
+  /** Undefined: never chosen on this account */
+  homeWidgets?: HomeWidgetType[];
   createdAt: Date;
   updatedAt: Date;
   preferences?: UserPreferences;

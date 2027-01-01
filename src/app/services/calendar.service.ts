@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { CalendarEvent, CreateCalendarEventInput } from '../models/calendar-event.model';
+import { CalendarEvent, CreateCalendarEventInput, occursOn } from '../models/calendar-event.model';
 import { ApiService } from './api.service';
 import { HouseholdService } from './household.service';
+import { RealtimeService } from './realtime.service';
+import { toIsoDate } from '../utils/date.utils';
 
 /**
  * Household calendar, stored on the server and shared by every member (each event keeps its author).
@@ -19,7 +21,10 @@ export class CalendarService {
   private eventsSubject = new BehaviorSubject<CalendarEvent[]>([]);
   private householdId: string | null = null;
 
-  constructor(private api: ApiService, private householdService: HouseholdService) {
+  constructor(private api: ApiService, private householdService: HouseholdService, realtime: RealtimeService) {
+    // Another member added or moved an event
+    realtime.changesOf('calendar').subscribe(() => this.reload());
+
     this.householdService.currentHousehold$.subscribe(household => {
       const id = household?.id ?? null;
       if (id === this.householdId) return; // same household refreshed: nothing to reload
@@ -38,10 +43,18 @@ export class CalendarService {
     return this.eventsSubject.value;
   }
 
+  /** Events of that day, occurrences of the recurring ones included. */
   getEventsForDate(date: string): CalendarEvent[] {
     return this.eventsSubject.value
-      .filter(event => event.date === date)
+      .filter(event => occursOn(event, date))
       .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+  }
+
+  /** How many different events happen in the month of `date` (a daily one counts once). */
+  countInMonth(date: Date): number {
+    const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    const isoDays = Array.from({ length: days }, (_, i) => toIsoDate(new Date(date.getFullYear(), date.getMonth(), i + 1)));
+    return this.eventsSubject.value.filter(event => isoDays.some(iso => occursOn(event, iso))).length;
   }
 
   getEventsForDate$(date: string): Observable<CalendarEvent[]> {
@@ -72,6 +85,14 @@ export class CalendarService {
     const event = this.normalize(response.event);
     this.eventsSubject.next(this.eventsSubject.value.map(e => e.id === eventId ? event : e));
     return event;
+  }
+
+  /** Removes a single occurrence of a recurring event; the others stay. */
+  async deleteOccurrence(eventId: string, date: string): Promise<void> {
+    if (!this.householdId) return;
+    const response = await this.api.deleteAsync<{ event: CalendarEvent }>(`calendar/${this.householdId}/${eventId}?date=${date}`);
+    const event = this.normalize(response.event);
+    this.eventsSubject.next(this.eventsSubject.value.map(e => e.id === eventId ? event : e));
   }
 
   async deleteEvent(eventId: string): Promise<void> {

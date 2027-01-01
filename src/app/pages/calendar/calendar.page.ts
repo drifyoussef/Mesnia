@@ -2,20 +2,20 @@ import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRe
 import { CommonModule } from '@angular/common';
 import {
   IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonIcon,
-  IonButtons, IonBackButton, ModalController
+  IonButtons, IonBackButton, AlertController, ModalController
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { chevronBack, chevronForward, add, close, locationOutline, timeOutline, createOutline } from 'ionicons/icons';
+import { chevronBack, chevronForward, add, close, locationOutline, timeOutline, createOutline, repeatOutline } from 'ionicons/icons';
 import { CalendarService } from '../../services/calendar.service';
 import { HouseholdService } from '../../services/household.service';
 import { AuthService } from '../../services/auth.service';
 import { HouseholdMember } from '../../models/user.model';
 import { memberColor, memberInitial } from '../../utils/member.utils';
 import { ToastService } from '../../services/toast.service';
-import { CalendarEvent, EventType, EVENT_TYPES } from '../../models/calendar-event.model';
+import { CalendarEvent, EVENT_PERIODS, EventType, EVENT_TYPES } from '../../models/calendar-event.model';
 import { Subscription } from 'rxjs';
 import { AddEventModalComponent } from './modals/add-event-modal.component';
-import { DAY_LETTERS, MONTH_NAMES_FR, getMonday, toIsoDate } from '../../utils/date.utils';
+import { DAY_LETTERS, getMonday, toIsoDate, weekMonthLabel } from '../../utils/date.utils';
 
 interface DayCell {
   date: Date;
@@ -56,9 +56,10 @@ export class CalendarPage implements OnInit, OnDestroy {
     private authService: AuthService,
     private toastService: ToastService,
     private modalController: ModalController,
+    private alertController: AlertController,
     private cdr: ChangeDetectorRef
   ) {
-    addIcons({ chevronBack, chevronForward, add, close, locationOutline, timeOutline, createOutline });
+    addIcons({ chevronBack, chevronForward, add, close, locationOutline, timeOutline, createOutline, repeatOutline });
   }
 
   ngOnInit() {
@@ -118,7 +119,7 @@ export class CalendarPage implements OnInit, OnDestroy {
       };
     });
 
-    this.monthLabel = `${MONTH_NAMES_FR[this.weekStart.getMonth()]} ${this.weekStart.getFullYear()}`;
+    this.monthLabel = weekMonthLabel(this.weekStart);
     this.updateSelectedDayEvents();
   }
 
@@ -159,6 +160,16 @@ export class CalendarPage implements OnInit, OnDestroy {
     return EVENT_TYPES.find(t => t.value === type)?.label || 'Autre';
   }
 
+  /** "Chaque semaine", "Chaque mois jusqu'au 30 juin 2027" */
+  recurrenceLabel(event: CalendarEvent): string {
+    if (!event.recurrence) return '';
+    const text = EVENT_PERIODS.find(period => period.value === event.recurrence!.every)?.text || '';
+    if (!event.recurrence.until) return text;
+    const [year, month, day] = event.recurrence.until.split('-').map(Number);
+    const until = new Date(year, month - 1, day).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+    return `${text} jusqu'au ${until}`;
+  }
+
   async openAddEventModal() {
     const iso = toIsoDate(this.selectedDate);
     const modal = await this.modalController.create({
@@ -183,7 +194,8 @@ export class CalendarPage implements OnInit, OnDestroy {
           time: data.event.time,
           location: data.event.location,
           type: data.event.type,
-          color: data.event.color
+          color: data.event.color,
+          recurrence: data.event.recurrence
         });
         this.toastService.success('Événement ajouté !');
       } catch (error) {
@@ -226,23 +238,48 @@ export class CalendarPage implements OnInit, OnDestroy {
     }
   }
 
-  deleteEvent(eventId: string, clickEvent?: Event) {
+  async deleteEvent(event: CalendarEvent, clickEvent?: Event) {
     // The card itself opens the edit form: the delete badge must not trigger it
     clickEvent?.stopPropagation();
+
+    const eventId = event.id;
+    const date = toIsoDate(this.selectedDate);
+    let onlyThisDate = false;
+    if (event.recurrence) {
+      const choice = await this.askWhatToDelete(event);
+      if (!choice) return;
+      onlyThisDate = choice === 'one';
+    }
 
     this.removingIds.add(eventId);
     this.cdr.markForCheck();
 
     setTimeout(async () => {
       try {
-        await this.calendarService.deleteEvent(eventId);
+        if (onlyThisDate) await this.calendarService.deleteOccurrence(eventId, date);
+        else await this.calendarService.deleteEvent(eventId);
       } catch (error) {
         console.error('Error deleting event:', error);
-        this.toastService.error("Impossible de supprimer l'événement");
+        this.toastService.error((error as Error).message || "Impossible de supprimer l'événement");
       } finally {
         this.removingIds.delete(eventId);
         this.cdr.markForCheck();
       }
     }, 280);
+  }
+
+  private async askWhatToDelete(event: CalendarEvent): Promise<'one' | 'all' | null> {
+    const alert = await this.alertController.create({
+      header: 'Supprimer quoi ?',
+      message: `« ${event.title} » se répète.`,
+      buttons: [
+        { text: 'Cette date seulement', role: 'one' },
+        { text: 'Toutes les dates', role: 'all' },
+        { text: 'Annuler', role: 'cancel' }
+      ]
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'one' || role === 'all' ? role : null;
   }
 }

@@ -5,7 +5,8 @@ const { publish } = require('./realtime');
 
 /** Collections holding household data (documents and their files are handled apart). */
 const HOUSEHOLD_COLLECTIONS = [
-  'recipes', 'shopping_lists', 'schedules', 'calendar_events', 'trips', 'swipe_sessions', 'tasks', 'meal_plans'
+  'recipes', 'shopping_lists', 'schedules', 'calendar_events', 'trips', 'swipe_sessions', 'tasks', 'meal_plans',
+  'expenses'
 ];
 
 /** Deletes a household and everything in it, and detaches its members. */

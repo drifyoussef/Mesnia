@@ -2,6 +2,7 @@ import { Injectable, NgZone } from '@angular/core';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
+import { environment } from '../../environments/environment';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 
@@ -26,8 +27,13 @@ export class PushService {
     private zone: NgZone
   ) {}
 
+  /**
+   * In the native app, once Firebase is set up for the platform (environment.push). Without its
+   * configuration file, register() crashes the Android app: hence the switch.
+   */
   get supported(): boolean {
-    return Capacitor.isNativePlatform();
+    const platform = Capacitor.getPlatform();
+    return (platform === 'android' && environment.push.android) || (platform === 'ios' && environment.push.ios);
   }
 
   /** The token of this phone, if push is set up (lets "log out other devices" keep it). */
@@ -89,11 +95,16 @@ export class PushService {
   async register(ask: boolean): Promise<boolean> {
     if (!this.supported) return false;
     let status = await PushNotifications.checkPermissions();
-    if (status.receive === 'prompt' && ask) {
+    // 'prompt-with-rationale': refused once on Android, it can still be asked again
+    if (status.receive.startsWith('prompt') && ask) {
       status = await PushNotifications.requestPermissions();
     }
     if (status.receive !== 'granted') return false;
 
+    if (Capacitor.getPlatform() === 'android') {
+      // The channel the server sends to: high importance, so notifications pop up
+      await PushNotifications.createChannel({ id: 'default', name: 'Notifications', importance: 4 });
+    }
     await PushNotifications.register(); // the token arrives in the 'registration' listener
     if (this.deviceToken) await this.sendToken();
     return true;

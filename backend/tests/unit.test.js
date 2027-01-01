@@ -2,7 +2,7 @@
 
 const { assertPublicUrl, isPublicAddress, safeFetch } = require('../src/services/recipe-import/safe-fetch');
 const { mergeItems, cleanItem } = require('../src/services/shopping');
-const { addPeriod, addDays } = require('../src/utils/dates');
+const { addPeriod, addDays, occursOn } = require('../src/utils/dates');
 const { passwordResetEmail } = require('../src/services/email/password-reset');
 const documentCrypto = require('../src/services/document-crypto');
 
@@ -56,6 +56,25 @@ describe('Shopping list merge', () => {
 });
 
 describe('Dates', () => {
+  test('occurrences of a recurring event', () => {
+    const on = (date, every, extra = {}) => iso => occursOn({ date, recurrence: { every, ...extra.recurrence }, ...extra.event }, iso);
+
+    expect(occursOn({ date: '2027-01-05' }, '2027-01-05')).toBe(true);
+    expect(occursOn({ date: '2027-01-05' }, '2027-01-12')).toBe(false);
+
+    const weekly = on('2027-01-05', 'week', { recurrence: { until: '2027-02-02' }, event: { excludedDates: ['2027-01-19'] } });
+    expect(['2026-12-29', '2027-01-05', '2027-01-06', '2027-01-12', '2027-01-19', '2027-02-02', '2027-02-09'].map(weekly))
+      .toEqual([false, true, false, true, false, true, false]);
+
+    // The 31st: last day of shorter months, and back to the 31st afterwards
+    const monthly = on('2027-01-31', 'month');
+    expect(['2027-02-28', '2027-03-28', '2027-03-31', '2027-04-30', '2028-02-28', '2028-02-29'].map(monthly))
+      .toEqual([true, false, true, true, false, true]);
+
+    const yearly = on('2024-02-29', 'year');
+    expect(['2025-02-28', '2028-02-28', '2028-02-29', '2025-03-01'].map(yearly)).toEqual([true, false, true, false]);
+  });
+
   test('monthly recurrence keeps the end of the month', () => {
     expect(addPeriod('2026-01-31', 'month')).toBe('2026-02-28');
     expect(addPeriod('2026-12-15', 'month')).toBe('2027-01-15');

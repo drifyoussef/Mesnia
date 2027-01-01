@@ -106,6 +106,20 @@ describe('Shared features', () => {
       const cream = items.filter(i => i.name.toLowerCase().startsWith('cr'));
       expect(cream).toHaveLength(1);
       expect(cream[0].quantity).toBe(50);
+
+      // Pressing again does not double anything, unless asked to
+      const quantityAfter = async body => (await bob.api.post(`/api/meal-plans/${householdId}/shopping`, {
+        from: '2026-10-19', to: '2026-10-25', ...body
+      })).body;
+      const second = await quantityAfter({});
+      expect([second.addedRecipes, second.alreadyAdded]).toEqual([0, 1]);
+      expect(second.shoppingList.items.find(i => i.name === 'Pâtes').quantity).toBe(400);
+      const again = await quantityAfter({ again: true });
+      expect(again.shoppingList.items.find(i => i.name === 'Pâtes').quantity).toBe(800);
+
+      // A meal that changes has to be added again
+      await alice.api.put(`/api/meal-plans/${householdId}`, { date: '2026-10-19', slot: 'dinner', recipeId: pasta.id, servings: 2 });
+      expect((await quantityAfter({})).addedRecipes).toBe(1);
     });
 
     test('items always use isChecked', async () => {
@@ -170,6 +184,115 @@ describe('Shared features', () => {
       const second = await runDailyJobs({ force: true });
       expect(second.documents).toBe(0);
     });
+  });
+
+  describe('Recurring events', () => {
+    const create = (fields = {}) => alice.api.post(`/api/calendar/${householdId}`, {
+      title: 'Judo', date: addDays(todayIso(), -6), type: 'loisir', color: '#74B39D', recurrence: { every: 'week' }, ...fields
+    });
+
+    test('the reminder is sent once per occurrence', async () => {
+      const created = await create();
+      expect(created.body.event.recurrence).toEqual({ every: 'week' });
+      await settle();
+      sentPushes.length = 0;
+
+      await runDailyJobs({ force: true });
+      await runDailyJobs({ force: true });
+      const reminders = sentPushes.filter(push => push.title === 'Demain');
+      expect(reminders).toHaveLength(1);
+      expect(reminders[0].body).toContain('Judo');
+      await alice.api.delete(`/api/calendar/${householdId}/${created.body.event.id}`);
+    });
+
+    test('one occurrence can be removed, or the whole series', async () => {
+      const { id } = (await create({ title: 'Piscine' })).body.event;
+      const url = `/api/calendar/${householdId}/${id}`;
+      const tomorrow = addDays(todayIso(), 1);
+
+      expect((await alice.api.delete(`${url}?date=${todayIso()}`)).status).toBe(400);
+      const res = await alice.api.delete(`${url}?date=${tomorrow}`);
+      expect(res.body.event.excludedDates).toEqual([tomorrow]);
+
+      sentPushes.length = 0;
+      await runDailyJobs({ force: true });
+      expect(sentPushes.filter(push => push.title === 'Demain')).toHaveLength(0);
+
+      expect((await bob.api.delete(url)).status).toBe(403);
+      await alice.api.delete(url);
+      const events = (await alice.api.get(`/api/calendar/${householdId}`)).body.events;
+      expect(events.some(event => event.id === id)).toBe(false);
+    });
+
+    test('the repetition can be removed, and cannot end before it starts', async () => {
+      const { event } = (await create()).body;
+      const { recurrence, ...single } = event;
+      const res = await alice.api.put(`/api/calendar/${householdId}/${event.id}`, single);
+      expect(res.body.event.recurrence).toBeUndefined();
+      expect((await create({ recurrence: { every: 'week', until: '2020-01-01' } })).status).toBe(400);
+    });
+  });
+
+  describe('Household expenses', () => {
+    test('are shared, with the people concerned notified', async () => {
+      sentPushes.length = 0;
+      const res = await alice.api.post(`/api/expenses/${householdId}`, { label: 'Courses', amount: 4250, paidBy: alice.user.id });
+      expect(res.status).toBe(201);
+      expect(res.body.expense).toMatchObject({ kind: 'expense', amount: 4250, paidBy: alice.user.id });
+      expect(res.body.expense.splitBetween.sort()).toEqual([alice.user.id, bob.user.id].sort());
+      await settle();
+      expect(sentPushes).toEqual([expect.objectContaining({ tokens: ['token-bob'], title: 'Nouvelle dépense' })]);
+
+      const list = await bob.api.get(`/api/expenses/${householdId}`);
+      expect(list.body.expenses).toHaveLength(1);
+      expect((await bob.api.delete(`/api/expenses/${householdId}/${res.body.expense.id}`)).status).toBe(200);
+      expect((await bob.api.get(`/api/expenses/${householdId}`)).body.expenses).toHaveLength(0);
+    });
+
+    test('a repayment goes from one person to another', async () => {
+      const repay = body => bob.api.post(`/api/expenses/${householdId}`, { kind: 'repayment', amount: 2125, paidBy: bob.user.id, ...body });
+      const res = await repay({ splitBetween: [alice.user.id] });
+      expect(res.body.expense).toMatchObject({ kind: 'repayment', label: 'Remboursement', splitBetween: [alice.user.id] });
+      expect((await repay({ splitBetween: [bob.user.id] })).status).toBe(400);
+      expect((await repay({ splitBetween: [new ObjectId().toString()] })).status).toBe(400);
+      expect((await repay({})).status).toBe(400);
+    });
+
+    test.each([0, -5, 'abc', null, 1e12])('amount %p is refused', async amount => {
+      const res = await alice.api.post(`/api/expenses/${householdId}`, { label: 'X', amount, paidBy: alice.user.id });
+      expect(res.status).toBe(400);
+    });
+  });
+
+  test('a deleted recipe leaves the swipe in progress', async () => {
+    const recipe = (await alice.api.post('/api/recipes', { title: 'À supprimer' })).body.recipe;
+    await alice.api.post(`/api/swipe/${householdId}/session/restart`);
+    await alice.api.delete(`/api/recipes/${recipe.id}`);
+    const { session } = (await alice.api.get(`/api/swipe/${householdId}/session`)).body;
+    expect(session.recipeIds).not.toContain(recipe.id);
+  });
+
+  test('profile pictures are shown to the household, and can be removed', async () => {
+    const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    expect((await alice.api.put('/api/auth/profile', { avatar: pixel })).status).toBe(200);
+    const aliceSeenByBob = async () => (await bob.api.get(`/api/households/${householdId}`)).body.household.members
+      .find(member => member.userId === alice.user.id);
+    expect((await aliceSeenByBob()).avatarUrl).toBe(pixel);
+    await alice.api.put('/api/auth/profile', { avatar: null });
+    expect((await aliceSeenByBob()).avatarUrl).toBeUndefined();
+  });
+
+  test('home widgets belong to the account, not to the household', async () => {
+    const widgetsOf = async member => (await member.api.get('/api/auth/me')).body.user.homeWidgets;
+    const saved = await alice.api.put('/api/auth/profile', { homeWidgets: ['calendar', 'tasks', 'tasks', 'unknown', { $gt: '' }] });
+    expect(saved.body.user.homeWidgets).toEqual(['calendar', 'tasks']);
+    expect(await widgetsOf(bob)).toBeUndefined();
+
+    // Changing something else keeps them; an empty list removes them all
+    await alice.api.put('/api/auth/profile', { displayName: alice.user.displayName });
+    expect(await widgetsOf(alice)).toEqual(['calendar', 'tasks']);
+    await alice.api.put('/api/auth/profile', { homeWidgets: [] });
+    expect(await widgetsOf(alice)).toEqual([]);
   });
 
   describe('Notification settings', () => {

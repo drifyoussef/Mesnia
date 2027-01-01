@@ -1,0 +1,267 @@
+@use '../../../theme/sheet-form';
+
+/* Shared list styles (.settings-*, .empty-state) live in global.scss */
+
+.page-loading {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+
+  ion-spinner {
+    --color: var(--tile-icon);
+  }
+}
+
+.page-message {
+  margin-bottom: 16px;
+}
+
+/* ---------- Week ---------- */
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.week-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: var(--shadow-sm);
+  color: var(--tile-icon);
+  cursor: pointer;
+
+  ion-icon {
+    font-size: 18px;
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+.week-label {
+  min-width: 190px;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: center;
+}
+
+.list-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 22px;
+  padding: 14px;
+  border: none;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(145deg, var(--tile-icon-light), var(--tile-icon));
+  box-shadow: var(--shadow-base);
+  color: #FFFFFF;
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 700;
+  cursor: pointer;
+
+  ion-icon {
+    font-size: 20px;
+  }
+
+  &.done {
+    background: var(--tile-bg);
+    box-shadow: none;
+    color: var(--tile-icon-dark);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.day {
+  margin-bottom: 20px;
+
+  &.past {
+    opacity: 0.6;
+  }
+}
+
+.day-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px 4px;
+  font-size: var(--text-base);
+  font-weight: 700;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.today-chip {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--tile-bg);
+  color: var(--tile-icon-dark);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 62px;
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--tile-icon-dark);
+
+  ion-icon {
+    font-size: 16px;
+  }
+}
+
+.thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--tile-bg);
+  color: var(--tile-icon);
+  object-fit: cover;
+}
+
+.meal-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.meal-title {
+  font-size: var(--text-base);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meal-detail {
+  font-size: 12px;
+  color: var(--ion-color-medium-shade);
+}
+
+.meal-empty {
+  flex: 1;
+  font-size: var(--text-sm);
+  color: var(--ion-color-medium);
+}
+
+.meal-add,
+.in-list {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: var(--tile-icon);
+}
+
+/* ---------- Sheet ---------- */
+.sheet-title::first-letter {
+  text-transform: uppercase;
+}
+
+.free-text {
+  margin-top: 10px;
+}
+
+.see-recipe {
+  font-size: var(--text-sm);
+  color: var(--ion-color-medium-shade);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  span {
+    min-width: 28px;
+    font-weight: 800;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: var(--tile-bg);
+    color: var(--tile-icon-dark);
+    font-size: 18px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+}
+
+.recipe-search {
+  position: relative;
+  margin-bottom: 10px;
+
+  ion-icon {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    transform: translateY(-50%);
+    font-size: 18px;
+    color: var(--ion-color-medium);
+  }
+
+  .form-input {
+    padding-left: 42px;
+  }
+}
+
+.recipe-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.picked {
+  flex-shrink: 0;
+  font-size: 20px;
+  color: var(--tile-icon);
+}
+
+.no-match {
+  margin: 0;
+  padding: 16px;
+  font-size: var(--text-sm);
+  color: var(--ion-color-medium-shade);
+}
+
+
+.sheet-actions {
+  .primary-btn {
+    margin-top: 20px;
+  }
+}

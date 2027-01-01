@@ -1,0 +1,206 @@
+<ion-header [translucent]="true" class="ion-no-border">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/home" text=""></ion-back-button>
+    </ion-buttons>
+    <ion-title>Repas de la semaine</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  @switch (state) {
+    @case ('loading') {
+      <div class="page-loading"><ion-spinner name="crescent"></ion-spinner></div>
+    }
+
+    @case ('error') {
+      <div class="empty-state page-message">
+        <ion-icon name="cloud-offline-outline"></ion-icon>
+        <span>Impossible de charger les repas. Vérifie ta connexion et réessaie.</span>
+      </div>
+      <div class="settings-card">
+        <button class="settings-row" (click)="load()">
+          <span class="settings-row-icon"><ion-icon name="refresh-outline"></ion-icon></span>
+          <span class="settings-row-label">Réessayer</span>
+          <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+        </button>
+      </div>
+    }
+
+    @case ('no-household') {
+      <div class="empty-state page-message">
+        <ion-icon name="home-outline"></ion-icon>
+        <span>Rejoins ou crée un foyer pour planifier les repas ensemble.</span>
+      </div>
+      <div class="settings-card">
+        <button class="settings-row" routerLink="/tabs/settings/household">
+          <span class="settings-row-icon"><ion-icon name="home-outline"></ion-icon></span>
+          <span class="settings-row-label">Mon foyer</span>
+          <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+        </button>
+      </div>
+    }
+
+    @case ('ready') {
+      <div class="week-nav">
+        <button class="week-nav-btn" (click)="shiftWeek(-1)" aria-label="Semaine précédente">
+          <ion-icon name="chevron-back"></ion-icon>
+        </button>
+        <span class="week-label">{{ weekLabel }}</span>
+        <button class="week-nav-btn" (click)="shiftWeek(1)" aria-label="Semaine suivante">
+          <ion-icon name="chevron-forward"></ion-icon>
+        </button>
+      </div>
+
+      @if (recipesAhead > 0) {
+        <button class="list-btn" [class.done]="recipesToAdd === 0" (click)="addToList()" [disabled]="addingToList">
+          <ion-icon [name]="recipesToAdd === 0 ? 'checkmark' : 'cart-outline'"></ion-icon>
+          <span>
+            @if (recipesToAdd === 0) {
+              Ingrédients déjà dans les courses
+            } @else {
+              Ajouter {{ recipesToAdd }} repas aux courses
+            }
+          </span>
+        </button>
+      }
+
+      @for (day of days; track day.iso) {
+        <section class="day" [class.past]="day.isPast">
+          <h2 class="day-title">
+            {{ day.label }}
+            @if (day.isToday) {
+              <span class="today-chip">Aujourd'hui</span>
+            }
+          </h2>
+          <div class="settings-card">
+            @for (slot of day.meals; track slot.slot) {
+              <button class="settings-row" (click)="openForm(day, slot)">
+                <span class="slot">
+                  <ion-icon [name]="slot.icon"></ion-icon>
+                  {{ slot.label }}
+                </span>
+                @if (slot.meal) {
+                  @if (slot.recipe?.imageUrl) {
+                    <img class="thumb" [src]="slot.recipe!.imageUrl" alt="" />
+                  }
+                  <span class="meal-body">
+                    <span class="meal-title">{{ slot.recipe?.title || slot.meal.label || 'Recette supprimée' }}</span>
+                    @if (slot.recipe && slot.meal.servings) {
+                      <span class="meal-detail">{{ slot.meal.servings }} personne{{ slot.meal.servings > 1 ? 's' : '' }}</span>
+                    }
+                  </span>
+                  @if (slot.meal.addedToListAt) {
+                    <ion-icon class="in-list" name="cart-outline" aria-label="Dans la liste de courses"></ion-icon>
+                  }
+                } @else {
+                  <span class="meal-empty">Ajouter un repas</span>
+                  <ion-icon class="meal-add" name="add"></ion-icon>
+                }
+              </button>
+            }
+          </div>
+        </section>
+      }
+    }
+  }
+
+  <ion-modal [isOpen]="formOpen" (didDismiss)="formOpen = false" [initialBreakpoint]="1" [breakpoints]="[0, 1]" class="auto-sheet">
+    <ng-template>
+      <ion-header class="ion-no-border">
+        <ion-toolbar>
+          <ion-title class="sheet-title">{{ formTitle }}</ion-title>
+          <ion-buttons slot="end">
+            <ion-button fill="clear" (click)="formOpen = false" aria-label="Fermer">
+              <ion-icon slot="icon-only" name="close"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <div class="sheet-body ion-content-scroll-host">
+        @if (form.recipe; as recipe) {
+          <h3 class="form-title">Recette choisie</h3>
+          <div class="settings-card">
+            <button class="settings-row" (click)="openRecipe(recipe)">
+              <span class="settings-row-icon"><ion-icon name="restaurant-outline"></ion-icon></span>
+              <span class="settings-row-label">{{ recipe.title }}</span>
+              <span class="see-recipe">Voir</span>
+              <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+            </button>
+            <div class="settings-row">
+              <span class="settings-row-label">Pour combien de personnes</span>
+              <div class="stepper">
+                <button (click)="changeServings(-1)" [disabled]="form.servings <= 1" aria-label="Une personne de moins">
+                  <ion-icon name="remove"></ion-icon>
+                </button>
+                <span aria-live="polite">{{ form.servings }}</span>
+                <button (click)="changeServings(1)" [disabled]="form.servings >= maxServings" aria-label="Une personne de plus">
+                  <ion-icon name="add"></ion-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+
+        <h3 class="form-title">Sans recette</h3>
+        <div class="chips">
+          @for (label of quickLabels; track label) {
+            <button class="mini-chip" [class.selected]="form.label === label" [attr.aria-pressed]="form.label === label" (click)="chooseLabel(label)">
+              {{ label }}
+            </button>
+          }
+        </div>
+        <input
+          class="form-input free-text"
+          type="text"
+          [ngModel]="form.label"
+          (ngModelChange)="chooseLabel($event)"
+          placeholder="Ou écris ce qui est prévu"
+          maxlength="80"
+          aria-label="Ce qui est prévu"
+        />
+
+        <h3 class="form-title">{{ form.recipe ? 'Changer de recette' : 'Vos recettes' }}</h3>
+        @if (recipes.length > 0) {
+          <div class="recipe-search">
+            <ion-icon name="search-outline"></ion-icon>
+            <input class="form-input" type="search" [(ngModel)]="search" placeholder="Chercher une recette" aria-label="Chercher une recette" />
+          </div>
+          <div class="settings-card recipe-list ion-content-scroll-host">
+            @for (recipe of matchingRecipes; track recipe.id) {
+              <button class="settings-row" [attr.aria-pressed]="form.recipe?.id === recipe.id" (click)="chooseRecipe(recipe)">
+                @if (recipe.imageUrl) {
+                  <img class="thumb" [src]="recipe.imageUrl" alt="" loading="lazy" />
+                } @else {
+                  <span class="thumb"><ion-icon name="restaurant-outline"></ion-icon></span>
+                }
+                <span class="settings-row-label">{{ recipe.title }}</span>
+                @if (form.recipe?.id === recipe.id) {
+                  <ion-icon class="picked" name="checkmark"></ion-icon>
+                }
+              </button>
+            } @empty {
+              <p class="no-match">Aucune recette trouvée</p>
+            }
+          </div>
+        } @else {
+          <div class="empty-state">
+            <ion-icon name="restaurant-outline"></ion-icon>
+            <span>Ajoute des recettes pour les planifier ici.</span>
+          </div>
+        }
+
+        @if (formError) {
+          <p class="form-error">{{ formError }}</p>
+        }
+
+        <div class="sheet-actions">
+          <button class="primary-btn" (click)="save()" [disabled]="saving || (!form.recipe && !form.label.trim())">Enregistrer</button>
+          @if (form.meal) {
+            <button class="text-danger-btn" (click)="removeMeal()" [disabled]="saving">Retirer ce repas</button>
+          }
+        </div>
+      </div>
+    </ng-template>
+  </ion-modal>
+</ion-content>
