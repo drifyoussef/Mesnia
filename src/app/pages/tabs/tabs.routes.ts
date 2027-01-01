@@ -64,6 +64,14 @@ export const routes: Routes = [
         loadComponent: () => import('../documents/document-category.page').then(m => m.DocumentCategoryPage)
       },
       {
+        path: 'meal-plan',
+        loadComponent: () => import('../meal-plan/meal-plan.page').then(m => m.MealPlanPage)
+      },
+      {
+        path: 'expenses',
+        loadComponent: () => import('../expenses/expenses.page').then(m => m.ExpensesPage)
+      },
+      {
         path: 'schedules',
         loadComponent: () => import('../schedules/schedules.page').then(m => m.SchedulesPage)
       },

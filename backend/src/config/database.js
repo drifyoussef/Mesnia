@@ -73,6 +73,7 @@ const INDEXES = [
   ['trips', { householdId: 1, startDate: 1 }],
   ['tasks', { householdId: 1, done: 1, dueDate: 1 }],
   ['meal_plans', { householdId: 1, date: 1 }],
+  ['expenses', { householdId: 1, date: -1 }],
   ['documents', { householdId: 1, createdAt: -1 }],
   ['documents', { expiresAt: 1 }],
   ['devices', { token: 1 }, { unique: true }],

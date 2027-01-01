@@ -18,9 +18,11 @@ import { HouseholdService } from '../../services/household.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 import { PackingItem, Trip, TripActivity, TripExpense } from '../../models/trip.model';
+import { PersonBalance } from '../../models/expense.model';
 import { HouseholdMember } from '../../models/user.model';
 import { memberColor, memberInitial } from '../../utils/member.utils';
 import { toIsoDate } from '../../utils/date.utils';
+import { parseAmount } from '../../utils/expense.utils';
 import { TripFormModalComponent } from './trip-form-modal.component';
 import {
   coverGradient, formatDateRange, formatEuros, parseIsoDate, tripCountdown, tripDuration, tripStatus
@@ -37,13 +39,6 @@ interface TripDay {
   iso: string;
   index: number;
   label: string;
-}
-
-interface PersonBalance {
-  userId: string;
-  paid: number;
-  share: number;
-  balance: number;
 }
 
 @Component({
@@ -351,14 +346,8 @@ export class TripDetailPage implements OnInit, OnDestroy {
     }
   }
 
-  /** "12,50" or "12.5" -> 1250 cents */
-  private parseAmount(value: string): number {
-    const amount = Number(String(value).replace(/\s/g, '').replace(',', '.'));
-    return Number.isFinite(amount) ? Math.round(amount * 100) : NaN;
-  }
-
   get expensePerPerson(): string {
-    const cents = this.parseAmount(this.expenseForm.amount);
+    const cents = parseAmount(this.expenseForm.amount);
     const people = this.expenseForm.splitBetween.size;
     return cents > 0 && people > 0 ? formatEuros(Math.ceil(cents / people)) : '';
   }
@@ -366,7 +355,7 @@ export class TripDetailPage implements OnInit, OnDestroy {
   async saveExpense() {
     if (!this.trip || this.saving) return;
     const form = this.expenseForm;
-    const amount = this.parseAmount(form.amount);
+    const amount = parseAmount(form.amount);
     if (!form.label.trim()) {
       this.expenseError = 'À quoi correspond cette dépense ?';
       return;

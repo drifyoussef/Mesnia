@@ -6,17 +6,23 @@ const { authenticateUser } = require('../middleware/auth.middleware');
 const { requireHouseholdMember } = require('../middleware/household.middleware');
 const { notify } = require('../services/notify');
 const { publish } = require('../services/realtime');
+const { occursOn } = require('../utils/dates');
 const { handle } = require('../utils/handle');
 
 // Household calendar, shared by every member. Each event remembers who added it; its author
 // and the household admins can edit or delete it.
 // { householdId, title, date: "YYYY-MM-DD", time?: "HH:mm", location?, type, color, createdBy, createdByName,
-//   reminderSent?: Date }
+//   recurrence?: { every: 'day' | 'week' | 'month' | 'year', until?: "YYYY-MM-DD" },
+//   excludedDates?: ["YYYY-MM-DD"], reminderSent?: Date, reminderSentFor?: "YYYY-MM-DD" }
+// A recurring event is a single document: `date` is its first occurrence, the app works out the
+// others, and excludedDates lists those removed one by one.
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const TYPES = ['rendezvous', 'reunion', 'anniversaire', 'loisir', 'autre'];
+const PERIODS = ['day', 'week', 'month', 'year'];
+const MAX_EXCLUDED_DATES = 1000;
 const MAX_IMPORT = 500;
 const NOT_ALLOWED = 'Seuls la personne qui a ajouté cet événement et les admins du foyer peuvent le modifier';
 
@@ -30,6 +36,14 @@ function readEvent(body) {
   if (!DATE_PATTERN.test(body.date || '')) return { error: 'Date invalide' };
   if (body.time && !TIME_PATTERN.test(body.time)) return { error: 'Heure invalide' };
 
+  const until = body.recurrence?.until;
+  if (until && (!DATE_PATTERN.test(until) || until < body.date)) {
+    return { error: 'La répétition doit se terminer après la première date' };
+  }
+  const recurrence = PERIODS.includes(body.recurrence?.every)
+    ? { every: body.recurrence.every, ...(until ? { until } : {}) }
+    : null;
+
   const location = typeof body.location === 'string' ? body.location.trim().slice(0, 200) : '';
   return {
     event: {
@@ -37,6 +51,7 @@ function readEvent(body) {
       date: body.date,
       ...(body.time ? { time: body.time } : {}),
       ...(location ? { location } : {}),
+      ...(recurrence ? { recurrence } : {}),
       type: TYPES.includes(body.type) ? body.type : 'autre',
       color: COLOR_PATTERN.test(body.color || '') ? body.color : '#8B5CF6'
     }
@@ -44,7 +59,7 @@ function readEvent(body) {
 }
 
 function toClient(doc) {
-  const { _id, householdId, reminderSent, ...rest } = doc;
+  const { _id, householdId, reminderSent, reminderSentFor, ...rest } = doc;
   return { ...rest, id: _id.toString(), householdId: householdId.toString() };
 }
 
@@ -151,8 +166,11 @@ router.put('/:householdId/:eventId', handle('calendar', async (req, res) => {
   const unset = {};
   if (!event.time) unset.time = '';
   if (!event.location) unset.location = '';
-  // New date: the reminder must be sent again
-  if (event.date !== existing.date) unset.reminderSent = '';
+  if (!event.recurrence) unset.recurrence = '';
+  // New dates: the reminder must be sent again, and the removed occurrences no longer match
+  if (event.date !== existing.date || event.recurrence?.every !== existing.recurrence?.every) {
+    Object.assign(unset, { reminderSent: '', reminderSentFor: '', excludedDates: '' });
+  }
 
   const result = await getDB().collection('calendar_events').findOneAndUpdate(
     { _id: existing._id },
@@ -164,10 +182,27 @@ router.put('/:householdId/:eventId', handle('calendar', async (req, res) => {
   res.json({ event: toClient(result) });
 }));
 
-// Delete an event: its author or an admin
+// Delete an event: its author or an admin. ?date=YYYY-MM-DD removes that occurrence only.
 router.delete('/:householdId/:eventId', handle('calendar', async (req, res) => {
   const existing = await loadManageable(req, res);
   if (!existing) return;
+
+  const { date } = req.query;
+  if (date !== undefined) {
+    if (!existing.recurrence || typeof date !== 'string' || !DATE_PATTERN.test(date) || !occursOn(existing, date)) {
+      return res.status(400).json({ error: 'Cet événement n’a pas lieu ce jour-là' });
+    }
+    if ((existing.excludedDates || []).length >= MAX_EXCLUDED_DATES) {
+      return res.status(400).json({ error: 'Trop de dates retirées : modifie plutôt la répétition' });
+    }
+    const event = await getDB().collection('calendar_events').findOneAndUpdate(
+      { _id: existing._id },
+      { $addToSet: { excludedDates: date }, $set: { updatedAt: new Date() } },
+      { returnDocument: 'after' }
+    );
+    publish(req.householdId, 'calendar', req.user.uid);
+    return res.json({ event: toClient(event) });
+  }
 
   await getDB().collection('calendar_events').deleteOne({ _id: existing._id });
   publish(req.householdId, 'calendar', req.user.uid);

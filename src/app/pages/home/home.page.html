@@ -16,6 +16,18 @@
 </ion-header>
 
 <ion-content class="ion-padding">
+  @if (unverifiedUser) {
+    <div class="email-reminder">
+      <button class="email-reminder-main" (click)="verifyEmail()">
+        <ion-icon name="mail-unread-outline"></ion-icon>
+        <span><strong>Confirme ton email</strong> avec le code que tu as reçu</span>
+      </button>
+      <button class="email-reminder-close" (click)="closeEmailReminder()" aria-label="Masquer ce rappel">
+        <ion-icon name="close"></ion-icon>
+      </button>
+    </div>
+  }
+
   <!-- Widgets -->
   <div class="mb-6">
     @if (homeWidgets.length === 0) {

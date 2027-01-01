@@ -1,4 +1,4 @@
-import { getMonday, toIsoDate } from './date.utils';
+import { getMonday, toIsoDate, weekMonthLabel } from './date.utils';
 
 describe('date.utils', () => {
   describe('getMonday', () => {
@@ -28,6 +28,16 @@ describe('date.utils', () => {
       getMonday(date);
       expect(date.getDate()).toBe(29);
       expect(date.getHours()).toBe(15);
+    });
+  });
+
+  describe('weekMonthLabel', () => {
+    it('names the month of the week', () => {
+      expect(weekMonthLabel(new Date(2027, 0, 4))).toBe('Janvier 2027');
+    });
+
+    it('names both months of a week across two', () => {
+      expect(weekMonthLabel(new Date(2026, 11, 28))).toBe('Décembre – Janvier 2027');
     });
   });
 

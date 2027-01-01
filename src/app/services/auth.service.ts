@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { ApiService } from './api.service';
 import { TokenStorageService } from '../core/token-storage.service';
-import { User } from '../models/user.model';
+import { HomeWidgetType, User } from '../models/user.model';
 
 interface AuthResponse {
   user: User;
@@ -93,8 +93,9 @@ export class AuthService {
     await this.endSession();
   }
 
-  async updateProfile(displayName?: string, avatar?: string): Promise<User> {
-    const response = await this.apiService.putAsync<{ user: User }>('auth/profile', { displayName, avatar });
+  /** Only the given fields change; `avatar: null` removes the picture. */
+  async updateProfile(changes: { displayName?: string; avatar?: string | null; homeWidgets?: HomeWidgetType[] }): Promise<User> {
+    const response = await this.apiService.putAsync<{ user: User }>('auth/profile', changes);
     this.currentUserSubject.next(response.user);
     return response.user;
   }

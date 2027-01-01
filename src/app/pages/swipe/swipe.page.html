@@ -6,19 +6,19 @@
       </ion-button>
     </ion-buttons>
     <ion-title>Mode swipe</ion-title>
-    @if (total > 0 && !finished) {
+    @if (total > 0 && !finished && !matched) {
       <span slot="end" class="swipe-counter">{{ total - currentRecipes.length + 1 }} / {{ total }}</span>
     }
   </ion-toolbar>
 
-  @if (total > 0) {
+  @if (total > 0 && !matched) {
     <div class="swipe-progress" role="progressbar" [attr.aria-valuenow]="total - currentRecipes.length" aria-valuemin="0" [attr.aria-valuemax]="total">
       <span [style.width.%]="progress * 100"></span>
     </div>
   }
 </ion-header>
 
-<ion-content [fullscreen]="true" [scrollY]="finished">
+<ion-content [fullscreen]="true" [scrollY]="finished || matched">
   <div class="swipe-container">
     @if (loading) {
       <div class="swipe-state">
@@ -32,36 +32,68 @@
         </div>
         <button class="swipe-primary-btn" (click)="close()">Retour</button>
       </div>
-    } @else if (finished) {
-      <!-- Récap de la session -->
+    } @else if (matched) {
+      <!-- Tout le monde a aimé la même recette -->
       <div class="swipe-summary">
-        <div class="summary-icon">
-          <ion-icon [name]="likedRecipes.length > 0 ? 'heart' : 'heart-dislike-outline'"></ion-icon>
+        <div class="match-photo">
+          @if (matchedRecipe?.imageUrl) {
+            <img [src]="matchedRecipe!.imageUrl" [alt]="matchedRecipe!.title" />
+          } @else {
+            <ion-icon name="restaurant-outline"></ion-icon>
+          }
+          <span class="match-heart"><ion-icon name="heart"></ion-icon></span>
         </div>
 
-        <h2>Session terminée !</h2>
+        <h2>{{ alone ? "C'est choisi !" : "C'est un match !" }}</h2>
         <p>
-          @if (likedRecipes.length > 0) {
-            Tu as aimé {{ likedRecipes.length }} recette{{ likedRecipes.length > 1 ? 's' : '' }} sur {{ total }}.
+          @if (matchedRecipe) {
+            {{ alone ? 'Au menu :' : "Tout le monde est d'accord :" }} <strong>{{ matchedRecipe.title }}</strong>
           } @else {
-            Aucune recette ne t'a tenté cette fois.
+            La recette choisie a été supprimée depuis.
           }
         </p>
 
+        @if (matchedRecipe; as recipe) {
+          <button class="swipe-primary-btn match-main" (click)="planTonight()" [disabled]="planning !== 'no'">
+            <ion-icon [name]="planning === 'done' ? 'checkmark' : 'moon-outline'"></ion-icon>
+            <span>{{ planning === 'done' ? 'Prévu ce soir' : 'Prévoir pour ce soir' }}</span>
+          </button>
+        }
+        <div class="summary-actions">
+          <button class="swipe-secondary-btn" (click)="restart()">
+            <ion-icon name="refresh-outline"></ion-icon>
+            <span>Autre chose</span>
+          </button>
+          @if (matchedRecipe; as recipe) {
+            <button class="swipe-secondary-btn" (click)="openRecipe(recipe)">Voir la recette</button>
+          }
+        </div>
+
+        <ng-container *ngTemplateOutlet="pastMatches"></ng-container>
+      </div>
+    } @else if (finished) {
+      <!-- Tout est voté, pas (encore) de match -->
+      <div class="swipe-summary">
+        <div class="summary-icon">
+          <ion-icon [name]="everyoneFinished ? 'heart-dislike-outline' : 'hourglass-outline'"></ion-icon>
+        </div>
+
+        @if (everyoneFinished) {
+          <h2>Pas de match</h2>
+          <p>{{ alone ? "Aucune recette ne t'a tenté cette fois." : "Aucune recette n'a plu à tout le monde cette fois." }}</p>
+        } @else {
+          <h2>À toi de patienter</h2>
+          <p>
+            {{ session?.finishedCount }} sur {{ session?.memberCount }} ont fini de voter.
+            Le match s'affichera ici dès que tout le monde aura aimé la même recette.
+          </p>
+        }
+
         @if (likedRecipes.length > 0) {
+          <h3 class="summary-title">Tes coups de cœur</h3>
           <div class="settings-card summary-list">
             @for (recipe of likedRecipes; track recipe.id) {
-              <button class="settings-row" (click)="openRecipe(recipe)">
-                <span class="summary-thumb">
-                  @if (recipe.imageUrl) {
-                    <img [src]="recipe.imageUrl" [alt]="recipe.title" />
-                  } @else {
-                    <ion-icon name="restaurant-outline"></ion-icon>
-                  }
-                </span>
-                <span class="settings-row-label">{{ recipe.title }}</span>
-                <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
-              </button>
+              <ng-container *ngTemplateOutlet="recipeRow; context: { $implicit: recipe }"></ng-container>
             }
           </div>
         }
@@ -73,6 +105,8 @@
           </button>
           <button class="swipe-primary-btn" (click)="close()">Terminer</button>
         </div>
+
+        <ng-container *ngTemplateOutlet="pastMatches"></ng-container>
       </div>
     } @else {
       <!-- Pile de cartes -->
@@ -142,7 +176,35 @@
         </button>
       </div>
 
-      <p class="swipe-hint">Glisse la carte ou utilise les boutons</p>
+      <p class="swipe-hint">{{ alone ? 'La première recette que tu aimes est choisie' : 'Match dès que tout le foyer aime la même recette' }}</p>
     }
   </div>
 </ion-content>
+
+<ng-template #recipeRow let-recipe let-date="date">
+  <button class="settings-row" (click)="openRecipe(recipe)">
+    <span class="summary-thumb">
+      @if (recipe.imageUrl) {
+        <img [src]="recipe.imageUrl" [alt]="recipe.title" />
+      } @else {
+        <ion-icon name="restaurant-outline"></ion-icon>
+      }
+    </span>
+    <span class="settings-row-label">{{ recipe.title }}</span>
+    @if (date) {
+      <span class="summary-date">{{ formatDay(date) }}</span>
+    }
+    <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+  </button>
+</ng-template>
+
+<ng-template #pastMatches>
+  @if (history.length > 0) {
+    <h3 class="summary-title">Derniers choix</h3>
+    <div class="settings-card summary-list">
+      @for (match of history; track match.date) {
+        <ng-container *ngTemplateOutlet="recipeRow; context: { $implicit: match.recipe, date: match.date }"></ng-container>
+      }
+    </div>
+  }
+</ng-template>

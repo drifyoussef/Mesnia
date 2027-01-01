@@ -3,5 +3,7 @@
 export const environment = {
   production: true,
   apiUrl: 'https://mesnia-api.onrender.com/api',
-  legalUrl: 'https://mesnia-api.onrender.com/legal'
+  legalUrl: 'https://mesnia-api.onrender.com/legal',
+  // Set to true once the Firebase files are in place (see PUSH-SETUP.md): the app crashes otherwise
+  push: { android: false, ios: false }
 };

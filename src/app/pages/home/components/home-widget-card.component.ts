@@ -7,12 +7,11 @@ import { Subscription, distinctUntilChanged } from 'rxjs';
 import { TaskService } from '../../../services/task.service';
 import { ShoppingListService } from '../../../services/shopping-list.service';
 import { CalendarService } from '../../../services/calendar.service';
-import { DAY_LETTERS, MONTH_NAMES_FR, getMonday, toIsoDate } from '../../../utils/date.utils';
+import { DAY_LETTERS, getMonday, toIsoDate, weekMonthLabel } from '../../../utils/date.utils';
 import { CalendarEvent, EVENT_TYPES } from '../../../models/calendar-event.model';
+import { HomeWidgetType } from '../../../models/user.model';
 import { AuthService } from '../../../services/auth.service';
 import { memberColor, memberInitial } from '../../../utils/member.utils';
-
-export type HomeWidgetType = 'tasks' | 'shopping' | 'calendar';
 
 /** Single source of truth for the widget headings, shared by the home page and the picker. */
 export const WIDGET_TITLES: Record<HomeWidgetType, string> = {
@@ -619,6 +618,6 @@ export class HomeWidgetCardComponent implements OnInit, OnDestroy {
       };
     });
 
-    this.monthLabel = `${MONTH_NAMES_FR[this.weekStart.getMonth()]} ${this.weekStart.getFullYear()}`;
+    this.monthLabel = weekMonthLabel(this.weekStart);
   }
 }

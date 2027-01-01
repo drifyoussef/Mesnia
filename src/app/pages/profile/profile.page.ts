@@ -15,6 +15,7 @@ import { HouseholdService, HouseholdLoadState } from '../../services/household.s
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 import { Household, HouseholdMember } from '../../models/user.model';
+import { MemberAvatarComponent } from '../../components/member-avatar.component';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -26,6 +27,7 @@ import { Subscription } from 'rxjs';
   imports: [
     CommonModule,
     FormsModule,
+    MemberAvatarComponent,
     IonHeader, IonToolbar, IonTitle, IonContent, IonIcon,
     IonButtons, IonBackButton, IonSpinner
   ]
@@ -317,12 +319,6 @@ export class ProfilePage implements OnInit, OnDestroy {
     if (!this.household || !this.currentUserId) return false;
     const currentMember = this.household.members.find(m => m.userId === this.currentUserId);
     return currentMember?.role === 'admin';
-  }
-
-  getAvatarColor(name: string): string {
-    const colors = ['#74B39D', '#4F8A76', '#6FA8DC', '#9FB5AC', '#5C9EA6'];
-    const index = name.charCodeAt(0) % colors.length;
-    return colors[index];
   }
 
   ngOnDestroy() {

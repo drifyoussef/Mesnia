@@ -5,7 +5,7 @@ const { ObjectId } = require('mongodb');
 const { getDB } = require('../config/database');
 const { sendPush } = require('./push');
 
-const NOTIFICATION_TYPES = ['tasks', 'shopping', 'calendar', 'documents', 'swipe', 'household'];
+const NOTIFICATION_TYPES = ['tasks', 'shopping', 'calendar', 'documents', 'swipe', 'household', 'expenses'];
 
 const DEFAULT_PREFS = {
   push: true,
@@ -15,7 +15,8 @@ const DEFAULT_PREFS = {
   calendar: true,
   documents: true,
   swipe: true,
-  household: true
+  household: true,
+  expenses: true
 };
 
 const prefsOf = user => ({ ...DEFAULT_PREFS, ...(user?.notificationPrefs || {}) });

@@ -70,6 +70,7 @@ function createApp() {
   app.use('/api/documents', require('./routes/document.routes'));
   app.use('/api/tasks', require('./routes/task.routes'));
   app.use('/api/meal-plans', require('./routes/meal-plan.routes'));
+  app.use('/api/expenses', require('./routes/expense.routes'));
   app.use('/api/notifications', require('./routes/notification.routes'));
   app.use('/api/events', require('./routes/events.routes'));
   app.use('/api/jobs', require('./routes/jobs.routes'));

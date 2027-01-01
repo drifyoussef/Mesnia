@@ -68,9 +68,3 @@ export interface TripInput {
   notes: string;
 }
 
-/** "Alice owes Bob 12,50 €" */
-export interface Settlement {
-  from: string;
-  to: string;
-  amount: number; // cents
-}

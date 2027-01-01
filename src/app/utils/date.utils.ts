@@ -14,6 +14,14 @@ export function getMonday(date: Date): Date {
   return d;
 }
 
+/** "Janvier 2027", or both months for a week across two: "Décembre – Janvier 2027" */
+export function weekMonthLabel(monday: Date): string {
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  const last = `${MONTH_NAMES_FR[sunday.getMonth()]} ${sunday.getFullYear()}`;
+  return monday.getMonth() === sunday.getMonth() ? last : `${MONTH_NAMES_FR[monday.getMonth()]} – ${last}`;
+}
+
 export function toIsoDate(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');

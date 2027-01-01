@@ -1,0 +1,55 @@
+@use '../../../theme/expenses';
+@use '../../../theme/sheet-form';
+
+/* Shared list styles (.settings-*, .empty-state) live in global.scss */
+
+.page-loading {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+
+  ion-spinner {
+    --color: var(--tile-icon);
+  }
+}
+
+.page-message {
+  margin-bottom: 16px;
+}
+
+.settle-btn {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--tile-icon);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--tile-icon-dark);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:active {
+    background: var(--tile-bg);
+  }
+}
+
+.month-title {
+  display: flex;
+  justify-content: space-between;
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.more-btn {
+  display: block;
+  margin: 0 auto 24px;
+  padding: 10px 18px;
+  border: none;
+  background: transparent;
+  color: var(--tile-icon-dark);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}

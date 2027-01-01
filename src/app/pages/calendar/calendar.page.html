@@ -75,6 +75,12 @@
                   <span>{{ event.location }}</span>
                 </div>
               }
+              @if (event.recurrence) {
+                <div class="event-location">
+                  <ion-icon name="repeat-outline"></ion-icon>
+                  <span>{{ recurrenceLabel(event) }}</span>
+                </div>
+              }
               <div class="event-meta-row">
                 <span class="event-type-chip" [style.background]="event.color">{{ getTypeLabel(event.type) }}</span>
                 @if (authorName(event); as author) {
@@ -90,7 +96,7 @@
                 <ion-icon name="create-outline"></ion-icon>
               </span>
             }
-            <button class="task-delete-badge" (click)="deleteEvent(event.id, $event)" (keyup.enter)="$event.stopPropagation()" aria-label="Supprimer l'événement">
+            <button class="task-delete-badge" (click)="deleteEvent(event, $event)" (keyup.enter)="$event.stopPropagation()" aria-label="Supprimer l'événement">
               <ion-icon name="close"></ion-icon>
             </button>
           </div>

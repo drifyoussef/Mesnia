@@ -1,0 +1,218 @@
+<ion-header [translucent]="true" class="ion-no-border">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/home" text=""></ion-back-button>
+    </ion-buttons>
+    <ion-title>Dépenses</ion-title>
+    @if (state === 'ready') {
+      <ion-buttons slot="end">
+        <ion-button fill="clear" (click)="openForm()" aria-label="Ajouter une dépense">
+          <ion-icon slot="icon-only" name="add" color="primary"></ion-icon>
+        </ion-button>
+      </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  @switch (state) {
+    @case ('loading') {
+      <div class="page-loading"><ion-spinner name="crescent"></ion-spinner></div>
+    }
+
+    @case ('error') {
+      <div class="empty-state page-message">
+        <ion-icon name="cloud-offline-outline"></ion-icon>
+        <span>Impossible de charger les dépenses. Vérifie ta connexion et réessaie.</span>
+      </div>
+      <div class="settings-card">
+        <button class="settings-row" (click)="load()">
+          <span class="settings-row-icon"><ion-icon name="refresh-outline"></ion-icon></span>
+          <span class="settings-row-label">Réessayer</span>
+          <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+        </button>
+      </div>
+    }
+
+    @case ('no-household') {
+      <div class="empty-state page-message">
+        <ion-icon name="home-outline"></ion-icon>
+        <span>Rejoins ou crée un foyer pour partager les dépenses avec tes proches.</span>
+      </div>
+      <div class="settings-card">
+        <button class="settings-row" routerLink="/tabs/settings/household">
+          <span class="settings-row-icon"><ion-icon name="home-outline"></ion-icon></span>
+          <span class="settings-row-label">Mon foyer</span>
+          <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+        </button>
+      </div>
+    }
+
+    @case ('ready') {
+      <section class="total-card">
+        <span class="total-label">Dépensé ce mois-ci</span>
+        <span class="total-value">{{ formatEuros(thisMonthTotal) }}</span>
+        <button class="total-add" (click)="openForm()">
+          <ion-icon name="add"></ion-icon>
+          Ajouter une dépense
+        </button>
+      </section>
+
+      @if (months.length === 0) {
+        <div class="empty-state">
+          <ion-icon name="wallet-outline"></ion-icon>
+          <span>Courses, loyer, factures : ajoute les dépenses communes, Mesnia calcule qui doit combien.</span>
+        </div>
+      } @else {
+        <section class="settings-section">
+          <h2 class="settings-section-title">Pour équilibrer</h2>
+          @if (settlements.length > 0) {
+            <div class="settings-card">
+              @for (settlement of settlements; track settlement.from + settlement.to) {
+                <div class="settings-row">
+                  <app-member-avatar [name]="member(settlement.from)?.displayName" [photo]="member(settlement.from)?.avatarUrl" [size]="32"></app-member-avatar>
+                  <span class="settlement-text">
+                    <strong>{{ nameOf(settlement.from) }}</strong>
+                    {{ isMe(settlement.from) ? 'devez' : 'doit' }}
+                    <strong>{{ formatEuros(settlement.amount) }}</strong>
+                    à <strong>{{ nameInText(settlement.to) }}</strong>
+                  </span>
+                  <button class="settle-btn" (click)="settle(settlement)">Rembourser</button>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="empty-state">
+              <ion-icon name="checkmark"></ion-icon>
+              <span>Tout le monde est à l'équilibre.</span>
+            </div>
+          }
+        </section>
+
+        <section class="settings-section">
+          <h2 class="settings-section-title">Par personne</h2>
+          <div class="settings-card">
+            @for (person of balances; track person.userId) {
+              <div class="settings-row">
+                <app-member-avatar [name]="member(person.userId)?.displayName" [photo]="member(person.userId)?.avatarUrl" [size]="32"></app-member-avatar>
+                <span class="balance-body">
+                  <span class="balance-name">{{ nameOf(person.userId) }}</span>
+                  <span class="balance-detail">A payé {{ formatEuros(person.paid) }} · part {{ formatEuros(person.share) }}</span>
+                </span>
+                <span class="balance-amount" [class.positive]="person.balance > 0" [class.negative]="person.balance < 0">
+                  {{ person.balance > 0 ? '+' : '' }}{{ formatEuros(person.balance) }}
+                </span>
+              </div>
+            }
+          </div>
+        </section>
+
+        @for (month of months.slice(0, monthsShown); track month.key) {
+          <section class="settings-section">
+            <h2 class="settings-section-title month-title">
+              <span>{{ month.label }}</span>
+              <span>{{ formatEuros(month.total) }}</span>
+            </h2>
+            <div class="settings-card">
+              @for (expense of month.expenses; track expense.id) {
+                <div class="settings-row">
+                  <span class="settings-row-icon">
+                    <ion-icon [name]="expense.kind === 'repayment' ? 'swap-horizontal-outline' : 'cash-outline'"></ion-icon>
+                  </span>
+                  <span class="expense-body">
+                    <span class="expense-label">{{ expense.label }}</span>
+                    <span class="expense-detail">
+                      @if (expense.kind === 'repayment') {
+                        {{ formatDay(expense.date) }} · de {{ nameInText(expense.paidBy) }} à {{ nameInText(expense.splitBetween[0]) }}
+                      } @else {
+                        {{ formatDay(expense.date) }} · payé par {{ nameInText(expense.paidBy) }}
+                        @if (expense.splitBetween.length !== members.length) {
+                          · pour {{ expense.splitBetween.length }}
+                        }
+                      }
+                    </span>
+                  </span>
+                  <span class="expense-amount">{{ formatEuros(expense.amount) }}</span>
+                  <button class="row-remove" (click)="remove(expense)" [attr.aria-label]="'Supprimer ' + expense.label">
+                    <ion-icon name="close"></ion-icon>
+                  </button>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        @if (months.length > monthsShown) {
+          <button class="more-btn" (click)="monthsShown = monthsShown + 6">Voir les mois précédents</button>
+        }
+      }
+    }
+  }
+
+  <ion-modal [isOpen]="formOpen" (didDismiss)="formOpen = false" [initialBreakpoint]="1" [breakpoints]="[0, 1]" class="auto-sheet">
+    <ng-template>
+      <ion-header class="ion-no-border">
+        <ion-toolbar>
+          <ion-title>Nouvelle dépense</ion-title>
+          <ion-buttons slot="end">
+            <ion-button fill="clear" (click)="formOpen = false" aria-label="Fermer">
+              <ion-icon slot="icon-only" name="close"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <div class="sheet-body ion-content-scroll-host">
+        <h3 class="form-title">Quoi</h3>
+        <div class="form-grid">
+          <input class="form-input" type="text" [(ngModel)]="form.label" placeholder="Courses, loyer..." maxlength="100" aria-label="Dépense" />
+          <div class="amount-field">
+            <input class="form-input" type="text" inputmode="decimal" [(ngModel)]="form.amount" placeholder="0,00" aria-label="Montant en euros" />
+            <em>€</em>
+          </div>
+        </div>
+
+        <h3 class="form-title">Payé par</h3>
+        <div class="chips">
+          @for (person of members; track person.userId) {
+            <button
+              class="mini-chip"
+              [class.selected]="form.paidBy === person.userId"
+              [attr.aria-pressed]="form.paidBy === person.userId"
+              (click)="form.paidBy = person.userId"
+            >
+              <app-member-avatar [name]="person.displayName" [photo]="person.avatarUrl" [size]="20"></app-member-avatar>
+              {{ nameOf(person.userId) }}
+            </button>
+          }
+        </div>
+
+        <h3 class="form-title">Pour qui</h3>
+        <div class="chips">
+          @for (person of members; track person.userId) {
+            <button
+              class="mini-chip"
+              [class.selected]="form.splitBetween.has(person.userId)"
+              [attr.aria-pressed]="form.splitBetween.has(person.userId)"
+              (click)="toggleSplit(person.userId)"
+            >
+              <app-member-avatar [name]="person.displayName" [photo]="person.avatarUrl" [size]="20"></app-member-avatar>
+              {{ nameOf(person.userId) }}
+            </button>
+          }
+        </div>
+        @if (perPerson) {
+          <p class="form-hint">Soit {{ perPerson }} par personne</p>
+        }
+
+        <h3 class="form-title">Date</h3>
+        <input class="form-input" type="date" [(ngModel)]="form.date" aria-label="Date" />
+
+        @if (formError) {
+          <p class="form-error">{{ formError }}</p>
+        }
+
+        <button class="primary-btn" (click)="save()" [disabled]="saving">Ajouter la dépense</button>
+      </div>
+    </ng-template>
+  </ion-modal>
+</ion-content>

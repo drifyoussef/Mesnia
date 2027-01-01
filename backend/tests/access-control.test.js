@@ -33,6 +33,8 @@ describe('Access control between households', () => {
     ['get', 'swipe', '/history'],
     ['post', 'swipe', '/session/vote'],
     ['get', 'meal-plans', '?from=2026-10-01&to=2026-10-07'],
+    ['get', 'expenses'],
+    ['post', 'expenses'],
     ['get', 'events']
   ])('%s /api/%s/<other household>%s is refused', async (method, base, suffix = '') => {
     const res = await mallory.api[method](`/api/${base}/${aliceHousehold}${suffix}`, method === 'get' ? undefined : {});

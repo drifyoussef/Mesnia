@@ -73,9 +73,7 @@
       <div class="settings-card">
         @for (member of members; track member.userId) {
           <div class="settings-row">
-            <span class="member-avatar" [style.background]="getAvatarColor(member.displayName)">
-              {{ member.displayName.charAt(0).toUpperCase() }}
-            </span>
+            <app-member-avatar [name]="member.displayName" [photo]="member.avatarUrl"></app-member-avatar>
 
             <div class="member-info">
               <div class="member-name-row">

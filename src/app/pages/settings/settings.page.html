@@ -14,12 +14,27 @@
 
     <div class="settings-card">
       <div class="settings-account">
-        <div class="settings-avatar">{{ getInitial() }}</div>
+        <app-member-avatar [name]="currentUser?.displayName" [photo]="currentUser?.avatar" [size]="48"></app-member-avatar>
         <div class="settings-account-info">
           <span class="settings-account-name">{{ currentUser?.displayName || 'Utilisateur' }}</span>
           <span class="settings-account-email">{{ currentUser?.email }}</span>
         </div>
       </div>
+
+      <button class="settings-row" (click)="editProfile()">
+        <span class="settings-row-icon"><ion-icon name="person-outline"></ion-icon></span>
+        <span class="settings-row-label">Modifier mon profil</span>
+        <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+      </button>
+
+      @if (currentUser && !currentUser.emailVerified) {
+        <button class="settings-row" (click)="verifyEmail()">
+          <span class="settings-row-icon"><ion-icon name="mail-unread-outline"></ion-icon></span>
+          <span class="settings-row-label">Confirmer mon email</span>
+          <span class="settings-todo">À faire</span>
+          <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+        </button>
+      }
 
       <button class="settings-row" routerLink="/tabs/settings/household">
         <span class="settings-row-icon"><ion-icon name="home-outline"></ion-icon></span>
@@ -33,53 +48,54 @@
   <section class="settings-section">
     <h2 class="settings-section-title">Notifications</h2>
 
-    <div class="settings-card">
-      <div class="settings-row">
-        <span class="settings-row-icon"><ion-icon name="phone-portrait-outline"></ion-icon></span>
-        <span class="settings-row-label">Notifications push</span>
-        <ion-toggle [(ngModel)]="preferences.pushNotifications" (ionChange)="savePreferences()" aria-label="Notifications push"></ion-toggle>
-      </div>
-
-      <div class="settings-row">
-        <span class="settings-row-icon"><ion-icon name="mail-outline"></ion-icon></span>
-        <span class="settings-row-label">Email</span>
-        <ion-toggle [(ngModel)]="preferences.emailNotifications" (ionChange)="savePreferences()" aria-label="Notifications par email"></ion-toggle>
-      </div>
-    </div>
-
-    @if (notificationsEnabled) {
-      <h3 class="settings-subtitle">Me prévenir pour</h3>
-
+    @if (prefs) {
       <div class="settings-card">
-        @for (type of notificationTypes; track type.key) {
-          <div class="settings-row">
-            <span class="settings-row-icon"><ion-icon [name]="type.icon"></ion-icon></span>
-            <span class="settings-row-label">{{ type.label }}</span>
-            <ion-toggle [(ngModel)]="preferences[type.key]" (ionChange)="savePreferences()" [attr.aria-label]="type.label"></ion-toggle>
-          </div>
-        }
+        <div class="settings-row">
+          <span class="settings-row-icon"><ion-icon name="phone-portrait-outline"></ion-icon></span>
+          <span class="settings-row-label">Notifications push</span>
+          <ion-toggle [checked]="prefs.push" (ionChange)="setPref('push', $event.detail.checked)" aria-label="Notifications push"></ion-toggle>
+        </div>
 
         <div class="settings-row">
-          <span class="settings-row-icon"><ion-icon name="time-outline"></ion-icon></span>
-          <span class="settings-row-label">Fréquence</span>
-          <ion-select
-            [(ngModel)]="preferences.notificationFrequency"
-            (ionChange)="savePreferences()"
-            interface="popover"
-            aria-label="Fréquence des notifications"
-            class="settings-select"
-          >
-            @for (option of frequencyOptions; track option.value) {
-              <ion-select-option [value]="option.value">{{ option.label }}</ion-select-option>
-            }
-          </ion-select>
+          <span class="settings-row-icon"><ion-icon name="mail-outline"></ion-icon></span>
+          <span class="settings-row-label">
+            Email
+            <span class="settings-row-hint">
+              {{ currentUser?.emailVerified ? 'Documents à renouveler' : 'Confirme ton email pour recevoir les rappels' }}
+            </span>
+          </span>
+          <ion-toggle [checked]="prefs.email" (ionChange)="setPref('email', $event.detail.checked)" aria-label="Notifications par email"></ion-toggle>
         </div>
       </div>
-    } @else {
-      <div class="empty-state settings-hint">
-        <ion-icon name="notifications-off-outline"></ion-icon>
-        <span>Active les notifications push ou email pour choisir ce que tu reçois.</span>
+
+      @if (visibleTypes.length > 0) {
+        <h3 class="settings-subtitle">Me prévenir pour</h3>
+
+        <div class="settings-card">
+          @for (type of visibleTypes; track type.key) {
+            <div class="settings-row">
+              <span class="settings-row-icon"><ion-icon [name]="type.icon"></ion-icon></span>
+              <span class="settings-row-label">{{ type.label }}</span>
+              <ion-toggle [checked]="prefs[type.key]" (ionChange)="setPref(type.key, $event.detail.checked)" [attr.aria-label]="type.label"></ion-toggle>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="empty-state settings-hint">
+          <ion-icon name="notifications-off-outline"></ion-icon>
+          <span>Active les notifications push ou email pour choisir ce que tu reçois.</span>
+        </div>
+      }
+    } @else if (prefsError) {
+      <div class="settings-card">
+        <button class="settings-row" (click)="loadPrefs()">
+          <span class="settings-row-icon"><ion-icon name="notifications-off-outline"></ion-icon></span>
+          <span class="settings-row-label">Réglages indisponibles. Réessayer</span>
+          <ion-icon class="settings-row-chevron" name="chevron-forward"></ion-icon>
+        </button>
       </div>
+    } @else {
+      <div class="settings-loading"><ion-spinner name="crescent"></ion-spinner></div>
     }
   </section>
 
@@ -104,7 +120,7 @@
           <div class="form-field">
             <label class="field-label" for="new-password">Nouveau mot de passe</label>
             <ion-input id="new-password" type="password" [(ngModel)]="passwordForm.newPassword"></ion-input>
-            <p class="settings-field-hint">6 caractères minimum</p>
+            <p class="settings-field-hint">{{ minPasswordLength }} caractères minimum</p>
           </div>
 
           <div class="form-field">
@@ -132,5 +148,11 @@
   <button class="settings-danger-btn" (click)="logout()">
     <ion-icon name="log-out-outline"></ion-icon>
     <span>Se déconnecter</span>
+  </button>
+
+  <!-- Suppression du compte -->
+  <button class="settings-delete" (click)="deleteAccount()">
+    <ion-icon name="trash-outline"></ion-icon>
+    <span>Supprimer mon compte</span>
   </button>
 </ion-content>

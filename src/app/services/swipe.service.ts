@@ -1,61 +1,31 @@
 import { Injectable } from '@angular/core';
-import { SwipeSession, SwipeVote, SwipeResult } from '../models/swipe.model';
-import { BehaviorSubject } from 'rxjs';
+import { ApiService } from './api.service';
+import { SwipeMatch, SwipeSession } from '../models/swipe.model';
 
+/** "What do we eat tonight?": the household's swipe session of the day, kept on the server. */
 @Injectable({
   providedIn: 'root'
 })
 export class SwipeService {
-  private currentSessionSubject = new BehaviorSubject<SwipeSession | null>(null);
-  public currentSession$ = this.currentSessionSubject.asObservable();
+  constructor(private api: ApiService) {}
 
-  constructor() {
-    // Supabase disabled for local development
+  /** Today's session (the server creates it on the first visit of the day). */
+  async getSession(householdId: string): Promise<SwipeSession> {
+    return (await this.api.getAsync<{ session: SwipeSession }>(`swipe/${householdId}/session`)).session;
   }
 
-  async getTodaySession(): Promise<SwipeSession | null> {
-    // Local mode - no Supabase
-    return null;
+  /** The answer tells right away if this vote made a match. */
+  async vote(householdId: string, recipeId: string, liked: boolean): Promise<SwipeSession> {
+    return (await this.api.postAsync<{ session: SwipeSession }>(`swipe/${householdId}/session/vote`, { recipeId, liked })).session;
   }
 
-  async createSession(householdId: string, recipeIds: string[]): Promise<SwipeSession> {
-    // Local mode - return mock session
-    const mockSession = {
-      id: 'local-session',
-      householdId,
-      date: new Date(),
-      status: 'active' as const,
-      recipes: recipeIds,
-      swipes: [],
-      createdAt: new Date(),
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
-    };
-    return mockSession;
+  /** New round for the whole household: everyone's votes are cleared. */
+  async restart(householdId: string): Promise<SwipeSession> {
+    return (await this.api.postAsync<{ session: SwipeSession }>(`swipe/${householdId}/session/restart`, {})).session;
   }
 
-  async recordSwipe(): Promise<SwipeResult> {
-    // Local mode - return mock result
-    return {
-      matched: false,
-      allMembersVoted: false
-    };
-  }
-
-  private async checkForMatch(): Promise<SwipeResult> {
-    // Local mode - simplified check
-    return {
-      matched: false,
-      allMembersVoted: false
-    };
-  }
-
-  async getUserSwipes(): Promise<SwipeVote[]> {
-    // Local mode - return empty array
-    return [];
-  }
-
-  async getSessionHistory(): Promise<SwipeSession[]> {
-    // Local mode - return empty array
-    return [];
+  /** Recipes chosen together, most recent first. */
+  async getHistory(householdId: string): Promise<SwipeMatch[]> {
+    return (await this.api.getAsync<{ history: SwipeMatch[] }>(`swipe/${householdId}/history`)).history || [];
   }
 }

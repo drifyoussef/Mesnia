@@ -10,7 +10,8 @@ const { daysBetween } = require('../utils/dates');
 const { handle } = require('../utils/handle');
 
 // Meals planned for the week: one entry per day and meal.
-// { householdId, date: "YYYY-MM-DD", slot: 'lunch' | 'dinner', recipeId? | label?, servings?, createdBy, updatedAt }
+// { householdId, date: "YYYY-MM-DD", slot: 'lunch' | 'dinner', recipeId? | label?, servings?,
+//   addedToListAt?, createdBy, updatedAt }
 // An entry is either one of the household's recipes or free text ("Restaurant", "Restes").
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -77,7 +78,8 @@ router.put('/:householdId', handle('meal-plan', async (req, res) => {
     { householdId: req.householdId, date, slot },
     {
       $set: { ...entry, createdBy: req.user.uid, updatedAt: new Date() },
-      $unset: { ...(entry.recipeId ? { label: '' } : { recipeId: '' }), ...(entry.servings ? {} : { servings: '' }) },
+      // Another meal: its ingredients are not on the shopping list yet
+      $unset: { addedToListAt: '', ...(entry.recipeId ? { label: '' } : { recipeId: '' }), ...(entry.servings ? {} : { servings: '' }) },
       $setOnInsert: { householdId: req.householdId, date, slot }
     },
     { upsert: true, returnDocument: 'after' }
@@ -95,7 +97,10 @@ router.delete('/:householdId/:entryId', handle('meal-plan', async (req, res) => 
   res.json({ message: 'Repas retiré' });
 }));
 
-/** Adds the ingredients of every planned recipe of the period to the shopping list. */
+/**
+ * Adds the ingredients of the planned recipes of the period to the shopping list. Meals already
+ * added are skipped, so pressing twice does not double the quantities ({ again: true } adds them anew).
+ */
 router.post('/:householdId/shopping', handle('meal-plan', async (req, res) => {
   const range = readRange(req.body, res);
   if (!range) return;
@@ -108,19 +113,40 @@ router.post('/:householdId/shopping', handle('meal-plan', async (req, res) => {
     .toArray();
   const byId = new Map(recipes.map(recipe => [recipe._id.toString(), recipe]));
 
+  const again = req.body.again === true;
+  const plans = getDB().collection('meal_plans');
   let list = null;
   let added = 0;
+  let skipped = 0;
   for (const entry of entries) {
     const recipe = byId.get(entry.recipeId);
     if (!recipe) continue;
-    list = await addRecipe(req.householdId, recipe, entry.servings);
+    // Marked first, atomically: two members pressing at the same time add each meal once
+    const claimed = await plans.updateOne(
+      { _id: entry._id, recipeId: entry.recipeId, ...(again ? {} : { addedToListAt: { $exists: false } }) },
+      { $set: { addedToListAt: new Date() } }
+    );
+    if (claimed.matchedCount === 0) {
+      skipped++;
+      continue;
+    }
+    try {
+      list = await addRecipe(req.householdId, recipe, entry.servings);
+    } catch (error) {
+      await plans.updateOne({ _id: entry._id }, { $unset: { addedToListAt: '' } });
+      throw error;
+    }
     added++;
   }
 
-  if (added > 0) publish(req.householdId, 'shopping', req.user.uid);
+  if (added > 0) {
+    publish(req.householdId, 'shopping', req.user.uid);
+    publish(req.householdId, 'meal-plan', req.user.uid);
+  }
   const { _id, householdId, version, ...rest } = list || await getActiveList(req.householdId);
   res.json({
     addedRecipes: added,
+    alreadyAdded: skipped,
     shoppingList: { ...rest, _id: _id.toString(), id: _id.toString(), householdId: householdId.toString() }
   });
 }));

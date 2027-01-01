@@ -5,7 +5,8 @@ import {
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { close, add } from 'ionicons/icons';
-import { HomeWidgetCardComponent, HomeWidgetType, WIDGET_TITLES } from '../components/home-widget-card.component';
+import { HomeWidgetCardComponent, WIDGET_TITLES } from '../components/home-widget-card.component';
+import { HomeWidgetType } from '../../../models/user.model';
 
 interface WidgetOption {
   type: HomeWidgetType;

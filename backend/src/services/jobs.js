@@ -8,7 +8,7 @@ const { getDB } = require('../config/database');
 const { notify, prefsOf } = require('./notify');
 const { sendDocumentReminderEmail, sendInBackground } = require('./email');
 const { dueLabel } = require('./email/document-reminder');
-const { todayIso, addDays, daysBetween, TIME_ZONE } = require('../utils/dates');
+const { todayIso, addDays, daysBetween, occursOn, TIME_ZONE } = require('../utils/dates');
 
 const SEND_FROM_HOUR = 8;
 const SEND_UNTIL_HOUR = 21;
@@ -125,7 +125,14 @@ async function sendTaskReminders(today = todayIso()) {
 async function sendEventReminders(today = todayIso()) {
   const db = getDB();
   const tomorrow = addDays(today, 1);
-  const events = await db.collection('calendar_events').find({ date: tomorrow, reminderSent: { $exists: false } }).toArray();
+  const single = await db.collection('calendar_events')
+    .find({ date: tomorrow, recurrence: { $exists: false }, reminderSent: { $exists: false } })
+    .toArray();
+  // Recurring events: one reminder per occurrence
+  const recurring = await db.collection('calendar_events')
+    .find({ recurrence: { $exists: true }, date: { $lte: tomorrow }, reminderSentFor: { $ne: tomorrow } })
+    .toArray();
+  const events = [...single, ...recurring.filter(event => occursOn(event, tomorrow))];
 
   for (const event of events) {
     const household = await db.collection('households').findOne({ _id: event.householdId }, { projection: { members: 1 } });
@@ -138,7 +145,9 @@ async function sendEventReminders(today = todayIso()) {
         route: '/tabs/calendar'
       });
     }
-    await db.collection('calendar_events').updateOne({ _id: event._id }, { $set: { reminderSent: new Date() } });
+    await db.collection('calendar_events').updateOne({ _id: event._id }, {
+      $set: event.recurrence ? { reminderSentFor: tomorrow } : { reminderSent: new Date() }
+    });
   }
   return events.length;
 }

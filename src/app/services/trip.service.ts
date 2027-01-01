@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
 import { ApiService } from './api.service';
 import { HouseholdService } from './household.service';
-import { Settlement, Trip, TripActivity, TripExpense, TripInput } from '../models/trip.model';
+import { Settlement } from '../models/expense.model';
+import { computeBalances, computeSettlements } from '../utils/expense.utils';
+import { Trip, TripActivity, TripExpense, TripInput } from '../models/trip.model';
 
 /** Household trips, stored on the server and shared by every member. */
 @Injectable({
@@ -78,44 +80,12 @@ export class TripService {
 
   /** Paid minus owed, per participant (cents). Positive: the others owe them money. */
   balances(trip: Trip): Map<string, number> {
-    const balances = new Map<string, number>(trip.participants.map(id => [id, 0]));
-
-    for (const expense of trip.expenses) {
-      const people = expense.splitBetween.length ? expense.splitBetween : trip.participants;
-      balances.set(expense.paidBy, (balances.get(expense.paidBy) || 0) + expense.amount);
-
-      // Split in whole cents; the leftover cents go to the first people so the total stays exact
-      const share = Math.floor(expense.amount / people.length);
-      let leftover = expense.amount - share * people.length;
-      for (const person of people) {
-        const owed = share + (leftover > 0 ? 1 : 0);
-        if (leftover > 0) leftover--;
-        balances.set(person, (balances.get(person) || 0) - owed);
-      }
-    }
-    return balances;
+    return computeBalances(trip.participants, trip.expenses);
   }
 
-  /** The fewest transfers that settle everyone (largest debt paid to the largest credit first). */
+  /** The transfers that settle everyone. */
   settlements(trip: Trip): Settlement[] {
-    const balances = [...this.balances(trip).entries()];
-    const creditors = balances.filter(([, amount]) => amount > 0).map(([id, amount]) => ({ id, amount }));
-    const debtors = balances.filter(([, amount]) => amount < 0).map(([id, amount]) => ({ id, amount: -amount }));
-    creditors.sort((a, b) => b.amount - a.amount);
-    debtors.sort((a, b) => b.amount - a.amount);
-
-    const settlements: Settlement[] = [];
-    let c = 0;
-    let d = 0;
-    while (c < creditors.length && d < debtors.length) {
-      const amount = Math.min(creditors[c].amount, debtors[d].amount);
-      if (amount > 0) settlements.push({ from: debtors[d].id, to: creditors[c].id, amount });
-      creditors[c].amount -= amount;
-      debtors[d].amount -= amount;
-      if (creditors[c].amount === 0) c++;
-      if (debtors[d].amount === 0) d++;
-    }
-    return settlements;
+    return computeSettlements(this.balances(trip));
   }
 
   total(trip: Trip): number {

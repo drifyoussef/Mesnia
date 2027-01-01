@@ -1,13 +1,15 @@
 # Render Blueprint: Dashboard > New > Blueprint > this repository.
 # Creates the API at https://mesnia-api.onrender.com (the URL the app uses in production,
 # see src/environments/environment.prod.ts). Secrets marked "sync: false" are asked for at
-# creation; "generateValue" ones are created by Render.
+# creation; "generateValue" ones are created by Render. Steps in DEPLOIEMENT.md.
 services:
   - type: web
     name: mesnia-api
     runtime: node
     # Frankfurt: data stays in the European Union
     region: frankfurt
+    # ⚠️ The free plan blocks SMTP, so no email leaves through Gmail (codes, reminders), and it
+    # sleeps after 15 minutes. "starter" (paid) lifts both, see DEPLOIEMENT.md
     plan: free
     rootDir: backend
     buildCommand: npm ci --omit=dev
@@ -24,10 +26,11 @@ services:
         value: Mesnia
       - key: JWT_SECRET
         generateValue: true
-      # ⚠️ Copy this value somewhere safe once created: without it, stored documents are lost
+      # ⚠️ The value from backend/.env if the database already holds documents: with another key
+      # they cannot be read. Keep a copy somewhere safe
       - key: DOCUMENTS_ENCRYPTION_KEY
-        generateValue: true
-      # Shared with the GitHub Actions workflow that triggers the daily reminders
+        sync: false
+      # Shared with the external cron that triggers the daily reminders
       - key: CRON_SECRET
         generateValue: true
       - key: MONGODB_URI

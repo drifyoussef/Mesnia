@@ -268,6 +268,11 @@ router.delete('/:id', handle('recipes', async (req, res) => {
   await getDB().collection('recipes').deleteOne({ _id: recipe._id });
   // It disappears from the meal plan too
   await getDB().collection('meal_plans').deleteMany({ householdId: recipe.householdId, recipeId: recipe._id.toString() });
+  // ... and the swipe in progress, which could otherwise never be finished
+  await getDB().collection('swipe_sessions').updateMany(
+    { householdId: recipe.householdId, status: 'active' },
+    { $pull: { recipeIds: recipe._id.toString() } }
+  );
   res.json({ message: 'Recette supprimée' });
 }));
 

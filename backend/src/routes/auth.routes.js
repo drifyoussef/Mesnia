@@ -46,6 +46,9 @@ const signToken = user => jwt.sign(
 );
 
 /** Account as sent to the app: no password hash, string ids. */
+/** Widgets that can be shown on the home page, same list as the app (HomeWidgetType) */
+const HOME_WIDGETS = ['tasks', 'shopping', 'calendar'];
+
 function toClientUser(user) {
   const { _id, password, tokenVersion, ...rest } = user;
   return {
@@ -235,10 +238,15 @@ router.put('/profile', authenticateUser, handle('auth', async (req, res) => {
     if (!compressed) return res.status(400).json({ error: 'Cette photo n’est pas valide' });
     set.avatar = compressed;
   }
+  const removeAvatar = req.body?.avatar === null;
+  if (Array.isArray(req.body?.homeWidgets)) {
+    // Unknown ones and duplicates are dropped
+    set.homeWidgets = [...new Set(req.body.homeWidgets)].filter(widget => HOME_WIDGETS.includes(widget));
+  }
 
   const result = await db.collection('users').findOneAndUpdate(
     { _id: new ObjectId(req.user.uid) },
-    { $set: set },
+    { $set: set, ...(removeAvatar ? { $unset: { avatar: '' } } : {}) },
     { returnDocument: 'after' }
   );
   if (!result) {
